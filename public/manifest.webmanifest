@@ -1,0 +1,17 @@
+{
+  "name": "Krillion — The Unlimited Dive",
+  "short_name": "Krillion",
+  "description": "Deep-sea obscurity trivia. Obvious answers float, rare answers sink you deeper into the trench.",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#050a14",
+  "theme_color": "#050a14",
+  "categories": ["games", "entertainment", "trivia"],
+  "icons": [
+    { "src": "/icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "/icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "/icons/maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}

@@ -9,6 +9,8 @@ interface MenuModalProps {
   onOpenTopicsBrowser: () => void;
   onOpenSettings: () => void;
   onOpenWardrobe: () => void;
+  onInstall: () => void;
+  showInstall: boolean;
   onOpenAbout: () => void;
   onOpenLegal: () => void;
   onGoHome: () => void;
@@ -22,6 +24,8 @@ export const MenuModal: React.FC<MenuModalProps> = ({
   onOpenTopicsBrowser,
   onOpenSettings,
   onOpenWardrobe,
+  onInstall,
+  showInstall,
   onOpenAbout,
   onOpenLegal,
   onGoHome,
@@ -114,6 +118,15 @@ export const MenuModal: React.FC<MenuModalProps> = ({
           >
             SETTINGS
           </button>
+          {showInstall && (
+            <button
+              type="button"
+              onClick={onInstall}
+              className="p-2.5 border border-[#ffd166]/50 text-[#ffd166] text-xs tracking-wider hover:bg-[#ffd166]/15 cursor-pointer"
+            >
+              ADD TO HOME SCREEN
+            </button>
+          )}
           <button
             type="button"
             onClick={() => {

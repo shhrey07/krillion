@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { AboutPage } from './components/AboutPage';
+import { InstallModal } from './components/InstallModal';
 import { LegalPage } from './components/LegalPage';
 import { MenuModal } from './components/MenuModal';
 import { OceanStage } from './components/OceanStage';
@@ -33,6 +34,7 @@ import {
   RoundResult,
   TierId,
 } from './types/game';
+import { usePwaInstall } from './hooks/usePwaInstall';
 import { soundEngine } from './utils/sound';
 
 const LS_SETTINGS = 'krillion_settings';
@@ -78,6 +80,13 @@ export function App() {
   const [topicsBrowserOpen, setTopicsBrowserOpen] = useState(false);
   const [howToPlayOpen, setHowToPlayOpen] = useState(false);
   const [packsExpanded, setPacksExpanded] = useState(false);
+  const [installOpen, setInstallOpen] = useState(false);
+
+  const pwa = usePwaInstall();
+  const handleInstall = useCallback(async () => {
+    const outcome = await pwa.triggerInstall();
+    if (outcome === 'unavailable') setInstallOpen(true);
+  }, [pwa]);
 
   // Pack / Custom Topic
   const [selectedPack, setSelectedPack] = useState<PackDefinition>(THEMED_PACKS[0]);
@@ -712,6 +721,15 @@ export function App() {
                   </button>
                 </div>
                 <div className="flex items-center gap-1.5">
+                  {!pwa.installed && (
+                    <button
+                      type="button"
+                      onClick={handleInstall}
+                      className="px-2.5 py-1 border border-[#ffd166]/60 bg-[#071122]/90 text-[#ffd166] hover:border-[#ffd166] cursor-pointer"
+                    >
+                      ⊞ ADD TO HOME SCREEN
+                    </button>
+                  )}
                   <button
                     type="button"
                     onClick={() => setTopicsBrowserOpen(true)}
@@ -1035,6 +1053,11 @@ export function App() {
         onOpenTopicsBrowser={() => setTopicsBrowserOpen(true)}
         onOpenSettings={() => setSettingsOpen(true)}
         onOpenWardrobe={() => setWardrobeOpen(true)}
+        onInstall={() => {
+          setMenuOpen(false);
+          handleInstall();
+        }}
+        showInstall={!pwa.installed}
         onOpenAbout={() => setPhase('about')}
         onOpenLegal={() => setPhase('legal')}
         onGoHome={() => {
@@ -1054,6 +1077,12 @@ export function App() {
         }}
         onApplyCustomTopic={(topic) => setCustomTopic(topic)}
         onClose={() => setTopicsBrowserOpen(false)}
+      />
+
+      <InstallModal
+        isOpen={installOpen}
+        isIos={pwa.isIos}
+        onClose={() => setInstallOpen(false)}
       />
     </div>
   );
