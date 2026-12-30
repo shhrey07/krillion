@@ -1,94 +1,36 @@
-import { AI_PROVIDERS, PROMPTS_PER_DIVE, TIER_PLAYER_ESTIMATES, TIERS } from '../constants/gameData';
-import { AiConfig, AiProviderId, EvaluatedAnswerResult, GeneratedPrompt, TierExample, TierId } from '../types/game';
-import { normalizeAnswerKey } from '../utils/text';
-import { evaluateLocalAnswer, generateLocalDive } from './localEngine';
+import { PROMPTS_PER_DIVE, TIER_PLAYER_ESTIMATES, TIERS } from '../constants/gameData';
+import { EvaluatedAnswerResult, GeneratedPrompt, TierExample, TierId } from '../types/game';
+import { looksLikeGibberish, normalizeAnswerKey } from '../utils/text';
 
 export type { EvaluatedAnswerResult } from '../types/game';
 
-const LS_AI_VAULT = 'krillion_ai_vault';
+// ── Built-in AI access ───────────────────────────────────────────────────────
+// Groq runs first (fast, generous free limits); Gemini is the automatic
+// fallback with its own rotation. Players never paste a key.
+const GROQ_API_KEYS = ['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'];
+const GROQ_BASE = 'https://api.groq.com/openai/v1';
+const GROQ_MODEL = 'openai/gpt-oss-120b';
 
-export type ProviderVault = Partial<Record<AiProviderId, AiConfig>>;
+const GEMINI_API_KEYS = [
+  'AQ.Ab8RN6LDQ1C4aOuW8ZJQO2M-3-iVtdO_sQYPUVH-LlOhUWamtw',
+  'AQ.Ab8RN6IbeIiM22G_FRARSGf2hT5VNg0KZij2NukS7cymyo-88A',
+];
+const GEMINI_BASE = 'https://generativelanguage.googleapis.com/v1beta';
+const GEMINI_JUDGE_MODEL = 'gemini-3.5-flash-lite';
+const GEMINI_GENERATOR_MODEL = 'gemini-3.5-flash';
 
-export function loadProviderVault(): ProviderVault {
-  try {
-    const raw = localStorage.getItem(LS_AI_VAULT);
-    return raw ? (JSON.parse(raw) as ProviderVault) : {};
-  } catch {
-    return {};
-  }
-}
+// Rotate the starting Gemini key so load is spread and a dead key is skipped fast.
+let geminiKeyCursor = 0;
 
-export function saveProviderEntry(config: AiConfig): void {
-  try {
-    const vault = loadProviderVault();
-    vault[config.provider] = config;
-    localStorage.setItem(LS_AI_VAULT, JSON.stringify(vault));
-  } catch {
-    // ignore storage errors
-  }
-}
-
-export function clearProviderVault(): void {
-  try {
-    localStorage.removeItem(LS_AI_VAULT);
-  } catch {
-    // ignore
-  }
-}
-
-function getFallbackConfigs(primary: AiConfig): AiConfig[] {
-  const vault = loadProviderVault();
-  const candidates: AiConfig[] = [primary];
-
-  // Add any other saved provider configs that have a key (or don't require one)
-  for (const preset of AI_PROVIDERS) {
-    if (preset.id === primary.provider || preset.id === 'local') continue;
-    const saved = vault[preset.id];
-    if (saved) {
-      if (!preset.requiresKey || saved.apiKey.trim()) {
-        candidates.push(saved);
-      }
-    }
-  }
-
-  // Always include keyless Puter AI as a last-resort fallback if not already in list
-  if (!candidates.some((c) => c.provider === 'puter')) {
-    const puterPreset = AI_PROVIDERS.find((p) => p.id === 'puter');
-    if (puterPreset) {
-      candidates.push({
-        provider: 'puter',
-        apiKey: '',
-        model: puterPreset.defaultModel,
-        baseUrl: puterPreset.defaultBaseUrl,
-      });
-    }
-  }
-
-  return candidates;
-}
-
-async function runWithFallback<T>(
-  primary: AiConfig,
-  fn: (cfg: AiConfig) => Promise<T>
-): Promise<T> {
-  const candidates = getFallbackConfigs(primary);
-  let lastError: unknown;
-  for (let i = 0; i < candidates.length; i++) {
-    const cfg = candidates[i];
-    const attempts = i === 0 ? 2 : 1; // Retry primary once for transient JSON glitches
-    for (let a = 0; a < attempts; a++) {
-      try {
-        return await fn(cfg);
-      } catch (err) {
-        lastError = err;
-      }
-    }
-  }
-  throw lastError instanceof Error ? lastError : new Error('All configured AI providers failed.');
+function geminiKeyOrder(): string[] {
+  const n = GEMINI_API_KEYS.length;
+  const out: string[] = [];
+  for (let i = 0; i < n; i++) out.push(GEMINI_API_KEYS[(geminiKeyCursor + i) % n]);
+  return out;
 }
 
 function sanitizeJsonText(text: string): string {
-  // Repair the most common mistakes small models make when emitting JSON.
+  // Repair the most common mistakes models make when emitting JSON.
   return text
     .replace(/[\u201c\u201d]/g, '"') // smart double quotes
     .replace(/[\u2018\u2019]/g, "'") // smart single quotes
@@ -152,342 +94,146 @@ function extractJson<T>(raw: string): T {
     if (sliced !== null) return sliced;
   }
 
-  throw new Error('AI returned malformed JSON. Retrying or switching AI...');
+  throw new Error('The engine returned an unexpected response.');
 }
 
-declare global {
-  interface Window {
-    puter?: {
-      ai: {
-        chat: (
-          prompt: string | { role: string; content: string }[],
-          options?: { model?: string; temperature?: number }
-        ) => Promise<{ message?: { content?: string | { text?: string }[] }; text?: string } | string>;
-      };
-    };
-  }
-}
-
-function normalizeBaseUrl(url: string): string {
-  return url.trim().replace(/\/+$/, '');
-}
-
-async function callAiJson<T>(
-  config: AiConfig,
+// ── Provider calls ───────────────────────────────────────────────────────────
+async function callGroqJson<T>(
   systemInstruction: string,
   userPrompt: string,
-  geminiSchema: Record<string, unknown>,
-  temperature = 0.7
+  temperature: number
 ): Promise<T> {
-  const base = normalizeBaseUrl(config.baseUrl);
-  const key = config.apiKey.trim();
-
-  if (config.provider === 'puter') {
-    if (!window.puter?.ai?.chat) {
-      throw new Error('Puter.js is still loading or blocked. Please refresh or pick another AI provider.');
-    }
-    const res = await window.puter.ai.chat(
-      [
-        {
-          role: 'system',
-          content: `${systemInstruction}\n\nRespond ONLY with valid JSON (no markdown, no extra commentary).`,
+  let lastError: unknown;
+  for (const key of GROQ_API_KEYS) {
+    try {
+      const res = await fetch(`${GROQ_BASE}/chat/completions`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${key}`,
         },
-        { role: 'user', content: userPrompt },
-      ],
-      { model: config.model, temperature }
-    );
-    let text = '';
-    if (typeof res === 'string') {
-      text = res;
-    } else if (typeof res?.text === 'string') {
-      text = res.text;
-    } else if (typeof res?.message?.content === 'string') {
-      text = res.message.content;
-    } else if (Array.isArray(res?.message?.content)) {
-      text = res.message.content.map((c) => c.text || '').join('');
-    }
-    if (!text) throw new Error('Puter AI returned an empty response.');
-    return extractJson<T>(text);
-  }
-
-  if (config.provider === 'gemini') {
-    const url = `${base}/models/${encodeURIComponent(config.model)}:generateContent?key=${encodeURIComponent(key)}`;
-    const res = await fetch(url, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        system_instruction: { parts: [{ text: systemInstruction }] },
-        contents: [{ role: 'user', parts: [{ text: userPrompt }] }],
-        generationConfig: {
+        body: JSON.stringify({
+          model: GROQ_MODEL,
           temperature,
-          responseMimeType: 'application/json',
-          responseSchema: geminiSchema,
-        },
-      }),
-    });
+          response_format: { type: 'json_object' },
+          messages: [
+            {
+              role: 'system',
+              content: `${systemInstruction}\n\nRespond with a single JSON object only.`,
+            },
+            { role: 'user', content: userPrompt },
+          ],
+        }),
+      });
 
-    if (!res.ok) {
-      let msg = `Gemini API error (${res.status})`;
-      try {
-        const j = await res.json();
-        if (j?.error?.message) msg = j.error.message;
-      } catch {
-        // ignore
+      if (!res.ok) {
+        let msg = `Groq API error (${res.status})`;
+        try {
+          const j = await res.json();
+          if (j?.error?.message) msg = j.error.message;
+        } catch {
+          // ignore
+        }
+        throw new Error(msg);
       }
-      throw new Error(msg);
+
+      const data = await res.json();
+      const text = data?.choices?.[0]?.message?.content;
+      if (!text) throw new Error('Groq returned an empty response.');
+      return extractJson<T>(text);
+    } catch (err) {
+      lastError = err;
     }
-
-    const data = await res.json();
-    const text = data?.candidates?.[0]?.content?.parts?.[0]?.text;
-    if (!text) throw new Error('Gemini returned an empty response.');
-    return extractJson<T>(text);
   }
+  throw lastError instanceof Error ? lastError : new Error('Groq is unavailable right now.');
+}
 
-  if (config.provider === 'anthropic') {
-    const url = `${base}/messages`;
-    const res = await fetch(url, {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        'x-api-key': key,
-        'anthropic-version': '2023-06-01',
-        'anthropic-dangerous-direct-browser-access': 'true',
-      },
-      body: JSON.stringify({
-        model: config.model,
-        max_tokens: 2048,
-        temperature,
-        system: `${systemInstruction}\n\nRespond ONLY with valid JSON matching the requested format.`,
-        messages: [{ role: 'user', content: userPrompt }],
-      }),
-    });
+async function callGeminiJson<T>(
+  model: string,
+  systemInstruction: string,
+  userPrompt: string,
+  schema: Record<string, unknown>,
+  temperature: number
+): Promise<T> {
+  const keys = geminiKeyOrder();
+  let lastError: unknown;
 
-    if (!res.ok) {
-      let msg = `Anthropic API error (${res.status})`;
-      try {
-        const j = await res.json();
-        if (j?.error?.message) msg = j.error.message;
-      } catch {
-        // ignore
-      }
-      throw new Error(msg);
-    }
-
-    const data = await res.json();
-    const text = data?.content?.[0]?.text;
-    if (!text) throw new Error('Anthropic returned an empty response.');
-    return extractJson<T>(text);
-  }
-
-  // OpenAI-compatible (OpenAI, Groq, OpenRouter, DeepSeek, Mistral, xAI, Together, Fireworks, Cerebras, Ollama, LM Studio, Custom)
-  const url = `${base}/chat/completions`;
-  const headers: Record<string, string> = {
-    'Content-Type': 'application/json',
-  };
-  if (key) {
-    headers['Authorization'] = `Bearer ${key}`;
-  }
-  if (config.provider === 'openrouter') {
-    headers['HTTP-Referer'] = typeof window !== 'undefined' ? window.location.origin : 'https://krillion.app';
-    headers['X-Title'] = 'Krillion';
-  }
-
-  const body: Record<string, unknown> = {
-    model: config.model,
-    temperature,
-    messages: [
-      {
-        role: 'system',
-        content: `${systemInstruction}\n\nRespond ONLY with valid JSON (no markdown, no extra commentary).`,
-      },
-      { role: 'user', content: userPrompt },
-    ],
-  };
-
-  // Use json_object for cloud OpenAI-compatible APIs that support it
-  if (
-    config.provider === 'openai' ||
-    config.provider === 'groq' ||
-    config.provider === 'deepseek' ||
-    config.provider === 'mistral' ||
-    config.provider === 'together' ||
-    config.provider === 'fireworks' ||
-    config.provider === 'cerebras'
-  ) {
-    body.response_format = { type: 'json_object' };
-  }
-
-  const res = await fetch(url, {
-    method: 'POST',
-    headers,
-    body: JSON.stringify(body),
-  });
-
-  if (!res.ok) {
-    let msg = `${config.provider} API error (${res.status})`;
+  for (let i = 0; i < keys.length; i++) {
+    const key = keys[i];
     try {
-      const j = await res.json();
-      if (j?.error?.message) msg = j.error.message;
-    } catch {
-      // ignore
+      const res = await fetch(
+        `${GEMINI_BASE}/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(key)}`,
+        {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            system_instruction: { parts: [{ text: systemInstruction }] },
+            contents: [{ role: 'user', parts: [{ text: userPrompt }] }],
+            generationConfig: {
+              temperature,
+              responseMimeType: 'application/json',
+              responseSchema: schema,
+            },
+          }),
+        }
+      );
+
+      if (!res.ok) {
+        let msg = `Gemini API error (${res.status})`;
+        try {
+          const j = await res.json();
+          if (j?.error?.message) msg = j.error.message;
+        } catch {
+          // ignore
+        }
+        throw new Error(msg);
+      }
+
+      const data = await res.json();
+      const parts = data?.candidates?.[0]?.content?.parts;
+      const text = Array.isArray(parts)
+        ? parts.map((p: { text?: string }) => p.text || '').join('')
+        : '';
+      if (!text) throw new Error('Gemini returned an empty response.');
+
+      geminiKeyCursor = (geminiKeyCursor + i) % GEMINI_API_KEYS.length;
+      return extractJson<T>(text);
+    } catch (err) {
+      lastError = err;
     }
-    throw new Error(msg);
   }
 
-  const data = await res.json();
-  const text = data?.choices?.[0]?.message?.content;
-  if (!text) throw new Error('AI provider returned an empty response.');
-  return extractJson<T>(text);
+  throw lastError instanceof Error ? lastError : new Error('Gemini is unavailable right now.');
 }
 
-export async function fetchAvailableModels(config: AiConfig): Promise<string[]> {
-  const base = normalizeBaseUrl(config.baseUrl);
-  const key = config.apiKey.trim();
-
-  if (config.provider === 'local') {
-    return ['krillion-local'];
-  }
-
-  if (config.provider === 'puter') {
-    return ['gpt-4o-mini', 'gemini-2.0-flash', 'claude-3-5-sonnet', 'deepseek-chat'];
-  }
-
-  if (config.provider === 'gemini') {
-    const res = await fetch(`${base}/models?key=${encodeURIComponent(key)}`);
-    if (!res.ok) throw new Error(`Failed to fetch Gemini models (${res.status})`);
-    const data = await res.json();
-    return (data?.models || [])
-      .map((m: { name?: string }) => (m.name || '').replace(/^models\//, ''))
-      .filter((n: string) => n.includes('gemini'))
-      .slice(0, 12);
-  }
-
-  if (config.provider === 'anthropic') {
-    return ['claude-3-5-haiku-latest', 'claude-3-7-sonnet-latest', 'claude-3-5-sonnet-latest'];
-  }
-
-  const headers: Record<string, string> = {};
-  if (key) headers['Authorization'] = `Bearer ${key}`;
-
-  const res = await fetch(`${base}/models`, { headers });
-  if (!res.ok) throw new Error(`Failed to fetch models (${res.status})`);
-  const data = await res.json();
-  const list = data?.data || data?.models || [];
-  return list
-    .map((m: { id?: string; name?: string }) => m.id || m.name || '')
-    .filter(Boolean)
-    .slice(0, 20);
-}
-
-export async function validateAiConfig(config: AiConfig): Promise<void> {
-  const base = normalizeBaseUrl(config.baseUrl);
-  const key = config.apiKey.trim();
-
-  if (config.provider === 'local') {
-    // The local brain is always available — nothing to validate.
-    return;
-  }
-
-  if (config.provider === 'puter') {
-    if (!window.puter?.ai?.chat) {
-      throw new Error('Puter.js script not loaded yet. Check your internet connection.');
-    }
-    await window.puter.ai.chat('Reply with OK.', { model: config.model });
-    return;
-  }
-
-  if (config.provider === 'gemini') {
-    const url = `${base}/models/${encodeURIComponent(config.model)}:generateContent?key=${encodeURIComponent(key)}`;
-    const res = await fetch(url, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        contents: [{ role: 'user', parts: [{ text: 'Reply with OK.' }] }],
-        generationConfig: { maxOutputTokens: 8, temperature: 0 },
-      }),
-    });
-    if (!res.ok) {
-      let msg = `API key check failed (${res.status})`;
-      try {
-        const j = await res.json();
-        if (j?.error?.message) msg = j.error.message;
-      } catch {
-        // ignore
-      }
-      throw new Error(msg);
-    }
-    return;
-  }
-
-  if (config.provider === 'anthropic') {
-    const url = `${base}/messages`;
-    const res = await fetch(url, {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        'x-api-key': key,
-        'anthropic-version': '2023-06-01',
-        'anthropic-dangerous-direct-browser-access': 'true',
-      },
-      body: JSON.stringify({
-        model: config.model,
-        max_tokens: 10,
-        messages: [{ role: 'user', content: 'Reply with OK.' }],
-      }),
-    });
-    if (!res.ok) {
-      let msg = `Anthropic check failed (${res.status})`;
-      try {
-        const j = await res.json();
-        if (j?.error?.message) msg = j.error.message;
-      } catch {
-        // ignore
-      }
-      throw new Error(msg);
-    }
-    return;
-  }
-
-  // OpenAI-compatible (Cloud + Localhost)
-  const url = `${base}/chat/completions`;
-  const headers: Record<string, string> = { 'Content-Type': 'application/json' };
-  if (key) headers['Authorization'] = `Bearer ${key}`;
-
-  const res = await fetch(url, {
-    method: 'POST',
-    headers,
-    body: JSON.stringify({
-      model: config.model,
-      max_tokens: 10,
-      messages: [{ role: 'user', content: 'Reply with OK.' }],
-    }),
-  });
-
-  if (!res.ok) {
-    let msg = `Connection failed (${res.status})`;
+// Try Groq first, then Gemini (which rotates its own keys). `schema` is used
+// only by Gemini; Groq gets the JSON shape from the system instruction.
+async function callAiJson<T>(
+  systemInstruction: string,
+  userPrompt: string,
+  schema: Record<string, unknown>,
+  temperature: number,
+  geminiModel: string
+): Promise<T> {
+  try {
+    return await callGroqJson<T>(systemInstruction, userPrompt, temperature);
+  } catch (groqErr) {
     try {
-      const j = await res.json();
-      if (j?.error?.message) msg = j.error.message;
-    } catch {
-      // ignore
+      return await callGeminiJson<T>(geminiModel, systemInstruction, userPrompt, schema, temperature);
+    } catch (geminiErr) {
+      // Keep internal provider details out of the UI — just report a busy engine.
+      console.error('[krillion] engine request failed', groqErr, geminiErr);
+      throw new Error('The engine is busy right now. Please try again.');
     }
-    throw new Error(msg);
   }
 }
 
+// ── Dive generation ──────────────────────────────────────────────────────────
 export async function generateDivePrompts(
-  config: AiConfig,
   packInstruction: string,
   customTopic?: string,
   recentPrompts: string[] = []
 ): Promise<GeneratedPrompt[]> {
-  const topicText = customTopic?.trim() ? customTopic.trim() : packInstruction;
-
-  // Offline brain: instant, no key, unlimited.
-  if (config.provider === 'local') {
-    return generateLocalDive(topicText, recentPrompts);
-  }
-
   const topicClause = customTopic?.trim()
     ? `Focus specifically on this custom theme: "${customTopic.trim()}".`
     : `Theme focus: ${packInstruction}`;
@@ -577,52 +323,48 @@ Use these ${PROMPTS_PER_DIVE} different angles so every single prompt feels fres
     required: ['items'],
   };
 
-  try {
-    const result = await runWithFallback(config, (cfg) =>
-      callAiJson<{
-        items: {
-          prompt: string;
-          krillionAnswer: string;
-          krillionNote: string;
-          sampleAnswers: { answer: string; tier: Exclude<TierId, 'miss' | 'krillion'>; note?: string }[];
-        }[];
-      }>(cfg, systemInstruction, userPrompt, schema, 1.0)
-    );
+  const result = await callAiJson<{
+    items: {
+      prompt: string;
+      krillionAnswer: string;
+      krillionNote: string;
+      sampleAnswers: { answer: string; tier: Exclude<TierId, 'miss' | 'krillion'>; note?: string }[];
+    }[];
+  }>(systemInstruction, userPrompt, schema, 1.0, GEMINI_GENERATOR_MODEL);
 
-    const cleaned: GeneratedPrompt[] = (result.items || [])
-      .filter((item) => item.prompt?.trim() && item.krillionAnswer?.trim())
-      .slice(0, PROMPTS_PER_DIVE)
-      .map((item) => {
-        const krillionEx: TierExample = {
-          answer: item.krillionAnswer.trim(),
-          tier: 'krillion',
-          points: TIERS.krillion.points,
-          note: item.krillionNote?.trim(),
-        };
-        const others: TierExample[] = (item.sampleAnswers || []).map((ex) => ({
-          answer: ex.answer.trim(),
-          tier: ex.tier,
-          points: TIERS[ex.tier]?.points ?? 30,
-          note: ex.note?.trim(),
-        }));
-        return {
-          prompt: item.prompt.trim(),
-          krillionAnswer: item.krillionAnswer.trim(),
-          krillionNote: item.krillionNote?.trim() || '',
-          sampleAnswers: [krillionEx, ...others],
-        };
-      });
+  const cleaned: GeneratedPrompt[] = (result.items || [])
+    .filter((item) => item.prompt?.trim() && item.krillionAnswer?.trim())
+    .slice(0, PROMPTS_PER_DIVE)
+    .map((item) => {
+      const krillionEx: TierExample = {
+        answer: item.krillionAnswer.trim(),
+        tier: 'krillion',
+        points: TIERS.krillion.points,
+        note: item.krillionNote?.trim(),
+      };
+      const others: TierExample[] = (item.sampleAnswers || []).map((ex) => ({
+        answer: ex.answer.trim(),
+        tier: ex.tier,
+        points: TIERS[ex.tier]?.points ?? 30,
+        note: ex.note?.trim(),
+      }));
+      return {
+        prompt: item.prompt.trim(),
+        krillionAnswer: item.krillionAnswer.trim(),
+        krillionNote: item.krillionNote?.trim() || '',
+        sampleAnswers: [krillionEx, ...others],
+      };
+    });
 
-    if (cleaned.length < PROMPTS_PER_DIVE) {
-      throw new Error('AI returned fewer than 7 broad prompts.');
-    }
-    return cleaned;
-  } catch {
-    // Any AI hiccup (no key, offline, bad JSON) → keep the dive going offline.
-    return generateLocalDive(topicText, recentPrompts);
+  // Occasionally a model returns fewer than requested; accept whatever we got
+  // so the dive still starts (the endless prefetch tops it up in the background).
+  if (cleaned.length === 0) {
+    throw new Error('Could not load this dive. Please try again.');
   }
+  return cleaned;
 }
 
+// ── Answer judging ───────────────────────────────────────────────────────────
 const VALID_TIERS: Exclude<TierId, 'miss'>[] = [
   'plankton',
   'tooclever',
@@ -633,7 +375,7 @@ const VALID_TIERS: Exclude<TierId, 'miss'>[] = [
 ];
 
 // If the player typed an answer the game already generated as a valid example,
-// we know it is valid — the AI judge must never override this.
+// we know it is valid — the judge must never override this.
 function findCuratedMatch(
   promptItem: GeneratedPrompt,
   rawAnswer: string
@@ -668,51 +410,46 @@ function coerceValidFlag(value: unknown, hasTier: boolean): boolean {
 }
 
 export async function evaluateAnswer(
-  config: AiConfig,
   promptItem: GeneratedPrompt,
   rawAnswer: string
 ): Promise<EvaluatedAnswerResult> {
-  // Offline brain: judge instantly with no key.
-  if (config.provider === 'local') {
-    return evaluateLocalAnswer(promptItem, rawAnswer);
-  }
-
   const trimmed = rawAnswer.trim();
   const curated = findCuratedMatch(promptItem, trimmed);
 
-  const buildCuratedResult = (
-    tier: Exclude<TierId, 'miss'>,
-    answer: string,
-    note?: string,
-    trivia?: string
-  ): EvaluatedAnswerResult => ({
-    valid: true,
-    canonicalAnswer: answer || trimmed,
-    tier,
-    trivia: trivia || note || `Confirmed — "${answer || trimmed}" is a valid pull here.`,
-    simulatedPlayers: TIER_PLAYER_ESTIMATES[tier] ?? 500,
-    totalSimulatedPool: 50000,
-    tierExamples: promptItem.sampleAnswers,
-  });
+  // Deterministic nonsense screen: never let even a very generous AI judge
+  // accept obvious keyboard-mashing. Curated answers are always allowed.
+  if (!curated && looksLikeGibberish(trimmed)) {
+    return {
+      valid: false,
+      canonicalAnswer: trimmed,
+      tier: 'schooler',
+      trivia: '',
+      simulatedPlayers: 0,
+      totalSimulatedPool: 50000,
+      tierExamples: promptItem.sampleAnswers,
+      rejectReason: 'Not a real answer.',
+    };
+  }
 
   const systemInstruction = `You are the judge and rarity oracle for Krillion, an obscurity trivia game where rarer valid answers score deeper ocean meters.
 
-Your job is to ACCEPT any answer a reasonable person would consider a real, on-topic answer to the prompt.
+Your job is to decide whether the player's answer is a real, on-topic answer to the prompt, then rate how obscure it is.
 
 STRICT RULES:
-1. Be generous. Default to "valid": true. Only set "valid": false when the answer is clearly gibberish (random keyboard mashing), a non-existent/made-up thing, or completely unrelated to the prompt.
-2. ALWAYS accept: minor spelling mistakes and typos, singular/plural variations, abbreviations and acronyms, alternate or regional names, brand and character names, and unusual/niche/specific answers. Being obscure or specific is GOOD — it is never a reason to reject.
-3. If the answer plausibly fits the prompt, accept it. If you are unsure whether it fits, accept it.
-4. When valid, classify rarity among 50,000 English-speaking trivia players:
+1. ACCEPT any answer a reasonable person would consider a genuine, on-topic answer to the prompt — even if it is obscure, unusual, specific, or niche. Being obscure or specific is GOOD, never a reason to reject.
+2. ALWAYS accept: minor spelling mistakes and typos, singular/plural variations, abbreviations and acronyms, alternate or regional names, and brand/character names.
+3. REJECT clear nonsense: random keyboard mashing, made-up/non-existent words, and answers that have nothing to do with the prompt. A real but off-topic answer must be "valid": false.
+4. Do NOT accept an answer just because you can invent a stretchy justification for it. If a normal person would say "that's not really an answer", set "valid": false.
+5. When valid, classify rarity among 50,000 English-speaking trivia players:
    - "plankton" (10 pts): Top 1–3 most obvious answers almost everyone blurts out first.
    - "tooclever" (15 pts): The "clever" obvious pick everyone thinks is smart.
    - "schooler" (30 pts): Solid, well-known answer.
    - "rare" (60 pts): Genuinely uncommon, niche, or specific real answer.
    - "deepcut" (85 pts): Very obscure, specialist, historical, or regional answer.
    - "krillion" (100 pts): "One in a Krillion" — astonishingly obscure yet 100% undeniably valid.
-5. Normalize capitalization in canonicalAnswer.
-6. Provide a punchy 1-sentence trivia note about their answer.
-7. Estimate simulatedPlayers out of 50000.
+6. Normalize capitalization in canonicalAnswer.
+7. When valid, provide a punchy 1-sentence trivia note about their answer; when invalid, give a short "rejectReason".
+8. Estimate simulatedPlayers out of 50000 (0 when invalid).
 
 Return JSON with shape:
 {
@@ -743,57 +480,41 @@ Player's answer: "${trimmed}"`;
     required: ['valid', 'canonicalAnswer', 'tier', 'trivia', 'simulatedPlayers'],
   };
 
-  try {
-    const res = await runWithFallback(config, (cfg) =>
-      callAiJson<{
-        valid: boolean | string;
-        canonicalAnswer: string;
-        tier: Exclude<TierId, 'miss'>;
-        trivia: string;
-        simulatedPlayers: number | string;
-        rejectReason?: string;
-      }>(cfg, systemInstruction, userPrompt, schema, 0.3)
-    );
+  const res = await callAiJson<{
+    valid: boolean | string;
+    canonicalAnswer: string;
+    tier: Exclude<TierId, 'miss'>;
+    trivia: string;
+    simulatedPlayers: number | string;
+    rejectReason?: string;
+  }>(systemInstruction, userPrompt, schema, 0.3, GEMINI_JUDGE_MODEL);
 
-    const hasTier = typeof res.tier === 'string' && VALID_TIERS.includes(res.tier as Exclude<TierId, 'miss'>);
-    const aiTier: Exclude<TierId, 'miss'> = hasTier ? (res.tier as Exclude<TierId, 'miss'>) : 'schooler';
-
-    // A curated answer is always valid — never let the judge reject it.
-    if (curated) {
-      return buildCuratedResult(curated.tier, res.canonicalAnswer?.trim() || curated.answer, curated.note, res.trivia);
-    }
-
-    const aiValid = coerceValidFlag(res.valid, hasTier);
-    const players = Math.max(
-      1,
-      Number(res.simulatedPlayers) || TIER_PLAYER_ESTIMATES[aiTier] || 500
-    );
-
-    if (!aiValid) {
-      return {
-        valid: false,
-        canonicalAnswer: res.canonicalAnswer || trimmed,
-        tier: aiTier,
-        trivia: res.trivia || '',
-        simulatedPlayers: players,
-        totalSimulatedPool: 50000,
-        tierExamples: promptItem.sampleAnswers,
-        rejectReason: res.rejectReason,
-      };
-    }
-
+  // A curated answer is always valid — never let the judge reject it.
+  if (curated) {
     return {
       valid: true,
-      canonicalAnswer: res.canonicalAnswer || trimmed,
-      tier: aiTier,
-      trivia: res.trivia || '',
-      simulatedPlayers: players,
+      canonicalAnswer: res.canonicalAnswer?.trim() || curated.answer,
+      tier: curated.tier,
+      trivia: res.trivia || curated.note || `Confirmed — "${curated.answer}" is a valid pull here.`,
+      simulatedPlayers: TIER_PLAYER_ESTIMATES[curated.tier] ?? 500,
       totalSimulatedPool: 50000,
       tierExamples: promptItem.sampleAnswers,
-      rejectReason: res.rejectReason,
     };
-  } catch {
-    // AI unreachable for any reason → judge offline so the dive never stalls.
-    return evaluateLocalAnswer(promptItem, rawAnswer);
   }
+
+  const hasTier = typeof res.tier === 'string' && VALID_TIERS.includes(res.tier as Exclude<TierId, 'miss'>);
+  const aiTier: Exclude<TierId, 'miss'> = hasTier ? (res.tier as Exclude<TierId, 'miss'>) : 'schooler';
+  const aiValid = coerceValidFlag(res.valid, hasTier);
+  const players = Math.max(1, Number(res.simulatedPlayers) || TIER_PLAYER_ESTIMATES[aiTier] || 500);
+
+  return {
+    valid: aiValid,
+    canonicalAnswer: res.canonicalAnswer || trimmed,
+    tier: aiTier,
+    trivia: res.trivia || '',
+    simulatedPlayers: aiValid ? players : 0,
+    totalSimulatedPool: 50000,
+    tierExamples: promptItem.sampleAnswers,
+    rejectReason: res.rejectReason,
+  };
 }

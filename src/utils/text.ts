@@ -1,4 +1,4 @@
-// Shared text helpers used by both the AI service and the offline local brain.
+// Shared text helpers used by the smart engine.
 
 // Normalize an answer for comparison: case, accents, punctuation, leading articles.
 export function normalizeAnswerKey(value: string): string {
@@ -22,22 +22,66 @@ export function hashString(value: string): number {
   return h >>> 0;
 }
 
-// Cheap heuristic to reject obvious keyboard-mash without any AI.
+// QWERTY rows, left-to-right, used to detect keyboard mashing ("asdf", "qwer").
+const KEYBOARD_ROWS = ['qwertyuiop', 'asdfghjkl', 'zxcvbnm'];
+
+// Real words that just happen to sit on adjacent keys and would otherwise be
+// misread as mashing (e.g. "were", "pop").
+const KEYBOARD_RUN_WORDS = new Set(['were', 'pop', 'poi', 'ewe', 'ewer', 'ere']);
+
+// Pure filler / placeholder / mash tokens that are never a genuine trivia
+// answer. Kept deliberately small and unambiguous.
+const FILLER_ANSWERS = new Set([
+  'asdf', 'asdfg', 'asdfgh', 'asdfghjkl', 'qwerty', 'qwertyuiop', 'zxcv', 'zxcvbn',
+  'hjkl', 'sdfgh', 'lkjh', 'blah', 'blahblah', 'blabla', 'lorem', 'ipsum', 'lorem ipsum',
+  'idk', 'lol', 'lmao', 'rofl', 'hmm', 'hmmm', 'hmmmm', 'meh', 'xyz', 'nvm', 'tbd',
+]);
+
+// Longest run of horizontally-adjacent keys within a single QWERTY row.
+function longestKeyboardRun(letters: string): number {
+  let best = 0;
+  for (const row of KEYBOARD_ROWS) {
+    let run = 0;
+    for (let i = 1; i < letters.length; i++) {
+      const prev = row.indexOf(letters[i - 1]);
+      const curr = row.indexOf(letters[i]);
+      if (prev !== -1 && curr !== -1 && Math.abs(prev - curr) === 1) run++;
+      else run = 0;
+      if (run > best) best = run;
+    }
+  }
+  return best;
+}
+
+// Cheap heuristic to reject obvious keyboard-mash / nonsense without any AI.
+// Tuned to almost never reject real, even highly obscure, answers.
 export function looksLikeGibberish(value: string): boolean {
   const norm = normalizeAnswerKey(value);
   if (!norm) return true;
-  if (norm.replace(/\s/g, '').length < 2) return true;
+
+  const squashed = norm.replace(/\s/g, '');
+  if (squashed.length < 2) return true;
 
   const words = norm.split(' ');
   if (words.length > 6) return true;
   if (!/[a-z]/.test(norm)) return true;
+  if (FILLER_ANSWERS.has(norm) || FILLER_ANSWERS.has(squashed)) return true;
 
-  const squashed = norm.replace(/\s/g, '');
-  if (/(.)\1{3,}/.test(squashed)) return true; // e.g. "aaaa"
+  if (/(.)\1{2,}/.test(squashed)) return true; // 3+ identical letters in a row ("aaaa")
   if (/[bcdfghjklmnpqrstvwxz]{5,}/.test(squashed)) return true; // 5+ consonants in a row
+  if (/^(.{3,4})\1+$/.test(squashed)) return true; // stuttered block ("sdfsdf", "abcabc")
 
   const letters = squashed.replace(/[^a-z]/g, '');
   if (letters.length > 3 && !/[aeiouy]/.test(letters)) return true; // no vowels at all
+
+  // A whole token that is just a run across adjacent keys ("asdf", "qwerty", "hjkl").
+  if (
+    letters.length >= 3 &&
+    longestKeyboardRun(letters) >= letters.length - 1 &&
+    !KEYBOARD_RUN_WORDS.has(letters)
+  ) {
+    return true;
+  }
 
   return false;
 }

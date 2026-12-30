@@ -1,7 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { AboutPage } from './components/AboutPage';
-import { AiProviderIcon } from './components/AiProviderIcons';
-import { AiSetupModal } from './components/AiSetupModal';
 import { LegalPage } from './components/LegalPage';
 import { MenuModal } from './components/MenuModal';
 import { OceanStage } from './components/OceanStage';
@@ -18,7 +16,6 @@ import { SummaryScreen } from './components/SummaryScreen';
 import { TopicsBrowserModal } from './components/TopicsBrowserModal';
 import { WardrobeModal } from './components/WardrobeModal';
 import {
-  AI_PROVIDERS,
   DESCENT_TIER_LINES,
   HOW_TO_PLAY_RULES,
   ROUND_DURATION_SECONDS,
@@ -26,15 +23,8 @@ import {
   TIERS,
   TRENDING_TOPICS,
 } from './constants/gameData';
+import { evaluateAnswer, generateDivePrompts } from './services/ai';
 import {
-  clearProviderVault,
-  evaluateAnswer,
-  generateDivePrompts,
-  loadProviderVault,
-  saveProviderEntry,
-} from './services/ai';
-import {
-  AiConfig,
   GamePhase,
   GameSettings,
   GeneratedPrompt,
@@ -45,17 +35,8 @@ import {
 } from './types/game';
 import { soundEngine } from './utils/sound';
 
-const LS_AI_CONFIG = 'krillion_ai_config';
-const LS_LEGACY_GEMINI_KEY = 'krillion_gemini_api_key';
 const LS_SETTINGS = 'krillion_settings';
 const LS_LOGBOOK = 'krillion_logbook';
-
-const DEFAULT_AI_CONFIG: AiConfig = {
-  provider: 'local',
-  apiKey: '',
-  model: 'krillion-local',
-  baseUrl: 'local://krillion',
-};
 
 const DEFAULT_SETTINGS: GameSettings = {
   lowPowerMode: false,
@@ -86,53 +67,15 @@ function loadJson<T>(key: string, fallback: T): T {
   }
 }
 
-function isAiConfigReady(cfg: AiConfig): boolean {
-  if (cfg.provider === 'local') return true; // offline brain always works
-  const preset = AI_PROVIDERS.find((p) => p.id === cfg.provider);
-  if (!cfg.baseUrl.trim() || !cfg.model.trim()) return false;
-  if (preset?.requiresKey && !cfg.apiKey.trim()) return false;
-  return true;
-}
-
-function loadInitialAiConfig(): { config: AiConfig; hasSaved: boolean } {
-  try {
-    const raw = localStorage.getItem(LS_AI_CONFIG);
-    if (raw) {
-      const saved = { ...DEFAULT_AI_CONFIG, ...JSON.parse(raw) } as AiConfig;
-      // Migrate the old keyless Puter default to the offline brain so the game
-      // plays instantly with no key/account by default.
-      if (saved.provider === 'puter' && !saved.apiKey.trim()) {
-        return { config: { ...DEFAULT_AI_CONFIG }, hasSaved: true };
-      }
-      return { config: saved, hasSaved: true };
-    }
-    const legacyKey = localStorage.getItem(LS_LEGACY_GEMINI_KEY);
-    if (legacyKey) {
-      return {
-        config: { ...DEFAULT_AI_CONFIG, apiKey: legacyKey },
-        hasSaved: true,
-      };
-    }
-  } catch {
-    // ignore
-  }
-  return { config: DEFAULT_AI_CONFIG, hasSaved: true };
-}
-
 export function App() {
-  const initialAi = loadInitialAiConfig();
-  const [aiConfig, setAiConfig] = useState<AiConfig>(initialAi.config);
-  const [hasSavedAi, setHasSavedAi] = useState<boolean>(initialAi.hasSaved);
   const [settings, setSettings] = useState<GameSettings>(() => loadJson(LS_SETTINGS, DEFAULT_SETTINGS));
   const [logbook, setLogbook] = useState<LogbookStats>(() => loadJson(LS_LOGBOOK, DEFAULT_LOGBOOK));
 
-  // Modals (Puter AI works out-of-the-box with no key, so don't block first load)
-  const [aiModalOpen, setAiModalOpen] = useState<boolean>(false);
+  // Modals
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [wardrobeOpen, setWardrobeOpen] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
   const [topicsBrowserOpen, setTopicsBrowserOpen] = useState(false);
-  const [aiPickerOpen, setAiPickerOpen] = useState(false);
   const [howToPlayOpen, setHowToPlayOpen] = useState(false);
   const [packsExpanded, setPacksExpanded] = useState(false);
 
@@ -189,6 +132,23 @@ export function App() {
     soundEngine.enabled = settings.soundEnabled;
   }, [settings.soundEnabled]);
 
+  useEffect(() => {
+    // Purge any legacy AI-provider storage from earlier builds so nothing
+    // provider-related lingers in the browser.
+    [
+      'krillion_ai_config',
+      'krillion_gemini_api_key',
+      'krillion_ai_vault',
+      'krillion_ai_default_migrated',
+    ].forEach((k) => {
+      try {
+        localStorage.removeItem(k);
+      } catch {
+        // ignore
+      }
+    });
+  }, []);
+
   const updateSettings = (patch: Partial<GameSettings>) => {
     setSettings((prev) => {
       const next = { ...prev, ...patch };
@@ -197,28 +157,7 @@ export function App() {
     });
   };
 
-  const handleSaveAiConfig = (nextConfig: AiConfig) => {
-    localStorage.setItem(LS_AI_CONFIG, JSON.stringify(nextConfig));
-    saveProviderEntry(nextConfig);
-    setAiConfig(nextConfig);
-    setHasSavedAi(true);
-    setAiModalOpen(false);
-  };
-
-  const handleClearAiConfig = () => {
-    localStorage.removeItem(LS_AI_CONFIG);
-    localStorage.removeItem(LS_LEGACY_GEMINI_KEY);
-    clearProviderVault();
-    setAiConfig(DEFAULT_AI_CONFIG);
-    setHasSavedAi(true);
-  };
-
   const startNewDive = useCallback(async () => {
-    if (!isAiConfigReady(aiConfig)) {
-      setAiModalOpen(true);
-      return;
-    }
-
     setLoadError(null);
     setPhase('loading_dive');
     setRounds([]);
@@ -230,7 +169,6 @@ export function App() {
 
     try {
       const generated = await generateDivePrompts(
-        aiConfig,
         selectedPack.promptInstruction,
         customTopic,
         logbook.recentPrompts
@@ -242,7 +180,7 @@ export function App() {
       setLoadError(err instanceof Error ? err.message : 'Failed to generate dive prompts.');
       setPhase('landing');
     }
-  }, [aiConfig, selectedPack, customTopic, logbook.recentPrompts]);
+  }, [selectedPack, customTopic, logbook.recentPrompts]);
 
   // Pre-round 3-2-1 countdown (waits for the next question to be ready)
   useEffect(() => {
@@ -369,7 +307,7 @@ export function App() {
 
     try {
       const pItem = prompts[roundIndex];
-      const res = await evaluateAnswer(aiConfig, pItem, trimmed);
+      const res = await evaluateAnswer(pItem, trimmed);
       if (!res.valid) {
         soundEngine.invalid();
         setShakeTrigger((c) => c + 1);
@@ -405,11 +343,9 @@ export function App() {
       setRounds((prev) => [...prev, result]);
       setMissStreak(0); // a scored answer resets the miss streak
       setPhase('descending');
-    } catch (err) {
+    } catch {
       soundEngine.invalid();
-      setRejectNotice(
-        err instanceof Error ? `AI error: ${err.message}` : 'AI error. Try again.'
-      );
+      setRejectNotice('Something hiccuped. Try that again.');
       setPhase('playing');
       setTimeout(() => inputRef.current?.focus(), 40);
     } finally {
@@ -483,19 +419,19 @@ export function App() {
     fetchingRef.current = true;
     (async () => {
       try {
-        const more = await generateDivePrompts(aiConfig, selectedPack.promptInstruction, customTopic, [
+        const more = await generateDivePrompts(selectedPack.promptInstruction, customTopic, [
           ...logbook.recentPrompts,
           ...prompts.map((p) => p.prompt),
         ]);
         setPrompts((prev) => [...prev, ...more]);
       } catch {
-        // generateDivePrompts already falls back to the local brain; ignore transient errors.
+        // Ignore transient AI errors; the next round will just try again.
       } finally {
         fetchingRef.current = false;
       }
     })();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [phase, roundIndex, prompts, aiConfig, selectedPack, customTopic, logbook.recentPrompts]);
+  }, [phase, roundIndex, prompts, selectedPack, customTopic, logbook.recentPrompts]);
 
   const getTierColor = (tier: TierId) =>
     settings.colorblindMode ? TIERS[tier].colorblindColor : TIERS[tier].color;
@@ -550,7 +486,7 @@ export function App() {
             <button
               type="button"
               onClick={() => setSettingsOpen(true)}
-              title="Settings & AI Provider"
+              title="Settings"
               className="w-9 h-9 flex items-center justify-center bg-[#0b1528]/85 border border-white/20 text-[#e8f1ff] hover:border-[#4de3ff] cursor-pointer"
             >
               <PixelGearIcon size={18} />
@@ -685,7 +621,7 @@ export function App() {
                           : selectedPack.name}
                       </div>
                       <div className="text-[10px] text-[#7d93b8]">
-                        {customTopic.trim() ? 'Custom AI topic' : 'Unlimited AI dive'}
+                        {customTopic.trim() ? 'Custom topic' : 'Endless dive'}
                       </div>
                     </div>
                   </div>
@@ -756,7 +692,7 @@ export function App() {
                 ▼ BEGIN DESCENT ▼
               </button>
 
-              {/* Footer Row + Start Menu AI Agent Switcher */}
+              {/* Footer Row */}
               <div className="relative flex flex-wrap items-center justify-between gap-2 text-[11px] text-[#7d93b8] pt-1">
                 <div className="flex items-center gap-2">
                   <span>DIVE #{logbook.diveCount + 1}</span>
@@ -783,97 +719,7 @@ export function App() {
                   >
                     TOPICS BROWSER
                   </button>
-                  <button
-                    type="button"
-                    onClick={() => setAiPickerOpen((o) => !o)}
-                    className="px-2.5 py-1 border border-[#4de3ff]/60 bg-[#071122]/90 text-[#4de3ff] hover:border-[#4de3ff] flex items-center gap-1.5 cursor-pointer"
-                  >
-                    <AiProviderIcon provider={aiConfig.provider} size={13} />
-                    <span className="max-w-[110px] truncate">
-                      {AI_PROVIDERS.find((p) => p.id === aiConfig.provider)?.name || aiConfig.provider}
-                    </span>
-                    <span>▾</span>
-                  </button>
                 </div>
-
-                {aiPickerOpen && (
-                  <div className="pixel-panel absolute right-0 bottom-9 z-40 w-[min(18rem,calc(100vw-1.5rem))] p-3 space-y-2">
-                    <div className="flex items-center justify-between">
-                      <span className="text-[10px] tracking-widest text-[#4de3ff] uppercase">
-                        PICK AI AGENT
-                      </span>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setAiPickerOpen(false);
-                          setAiModalOpen(true);
-                        }}
-                        className="text-[10px] text-[#ff5d8f] hover:underline cursor-pointer"
-                      >
-                        CONFIGURE KEYS →
-                      </button>
-                    </div>
-                    <div className="max-h-52 overflow-y-auto custom-scroll space-y-1 pr-1">
-                      {AI_PROVIDERS.map((p) => {
-                        const vault = loadProviderVault();
-                        const saved = vault[p.id];
-                        const ready = !p.requiresKey || Boolean(saved?.apiKey?.trim());
-                        const active = aiConfig.provider === p.id;
-                        return (
-                          <button
-                            key={p.id}
-                            type="button"
-                            onClick={() => {
-                              setAiPickerOpen(false);
-                              if (ready) {
-                                const nextCfg: AiConfig = saved || {
-                                  provider: p.id,
-                                  apiKey: '',
-                                  model: p.defaultModel,
-                                  baseUrl: p.defaultBaseUrl,
-                                };
-                                localStorage.setItem(LS_AI_CONFIG, JSON.stringify(nextCfg));
-                                setAiConfig(nextCfg);
-                                setHasSavedAi(true);
-                              } else {
-                                setAiConfig({
-                                  provider: p.id,
-                                  apiKey: '',
-                                  model: p.defaultModel,
-                                  baseUrl: p.defaultBaseUrl,
-                                });
-                                setAiModalOpen(true);
-                              }
-                            }}
-                            className={`w-full px-2.5 py-1.5 text-left text-[11px] border flex items-center justify-between gap-2 cursor-pointer ${
-                              active
-                                ? 'border-[#4de3ff] bg-[#4de3ff]/20 text-[#4de3ff]'
-                                : 'border-white/10 bg-[#050a14]/70 text-[#e8f1ff]/85 hover:border-[#4de3ff]/50'
-                            }`}
-                          >
-                            <span className="flex items-center gap-2 truncate">
-                              <AiProviderIcon provider={p.id} size={14} />
-                              <span className="truncate">{p.name}</span>
-                            </span>
-                            <span
-                              className={`text-[9px] shrink-0 ${
-                                ready ? 'text-[#4de3ff]' : 'text-[#7d93b8]'
-                              }`}
-                            >
-                              {active ? 'ACTIVE' : ready ? 'READY' : 'SET KEY'}
-                            </span>
-                          </button>
-                        );
-                      })}
-                    </div>
-                    {aiConfig.provider === 'puter' && (
-                      <div className="border border-[#ffd166]/40 bg-[#ffd166]/10 px-2.5 py-1.5 text-[10px] leading-snug text-[#ffd166]">
-                        Note: Puter AI may redirect you to sign in on first use and can be slower
-                        depending on its free plan.
-                      </div>
-                    )}
-                  </div>
-                )}
               </div>
             </div>
           </div>
@@ -893,12 +739,6 @@ export function App() {
                 Crafting endless open-ended prompts &amp; hidden One in a Krillion answers
                 {customTopic.trim() ? ` for "${customTopic.trim()}"` : ` (${selectedPack.name})`}.
               </div>
-              {aiConfig.provider === 'puter' && (
-                <div className="text-[11px] text-[#ffd166]/90 border border-[#ffd166]/30 bg-[#ffd166]/10 px-3 py-1.5">
-                  Puter AI may prompt a sign-in redirect on first use and can be slower depending on
-                  its plan.
-                </div>
-              )}
             </div>
           </div>
         )}
@@ -1131,7 +971,6 @@ export function App() {
         {/* ABOUT US PAGE */}
         {phase === 'about' && (
           <AboutPage
-            onOpenAiSetup={() => setAiModalOpen(true)}
             onOpenTopicsBrowser={() => setTopicsBrowserOpen(true)}
             onBackHome={() => {
               setDepth(0);
@@ -1169,22 +1008,10 @@ export function App() {
       </OceanStage>
 
       {/* Modals */}
-      <AiSetupModal
-        isOpen={aiModalOpen}
-        initialConfig={aiConfig}
-        hasSavedConfig={hasSavedAi}
-        onSave={handleSaveAiConfig}
-        onClear={handleClearAiConfig}
-        onClose={() => setAiModalOpen(false)}
-      />
-
       <SettingsModal
         isOpen={settingsOpen}
         settings={settings}
-        aiConfig={aiConfig}
-        isAiConfigured={isAiConfigReady(aiConfig) && hasSavedAi}
         onUpdate={updateSettings}
-        onOpenAiSetup={() => setAiModalOpen(true)}
         onClose={() => setSettingsOpen(false)}
       />
 
@@ -1208,7 +1035,6 @@ export function App() {
         onOpenTopicsBrowser={() => setTopicsBrowserOpen(true)}
         onOpenSettings={() => setSettingsOpen(true)}
         onOpenWardrobe={() => setWardrobeOpen(true)}
-        onOpenApiKey={() => setAiModalOpen(true)}
         onOpenAbout={() => setPhase('about')}
         onOpenLegal={() => setPhase('legal')}
         onGoHome={() => {

@@ -1,17 +1,14 @@
 import React from 'react';
-import { AI_PROVIDERS, DESCENT_TIER_LINES, TIERS } from '../constants/gameData';
+import { DESCENT_TIER_LINES, TIERS } from '../constants/gameData';
 import { ALL_TOPICS } from '../constants/topics';
-import { AiProviderIcon } from './AiProviderIcons';
 import { PixelBuddySprite, TierPixelIcon } from './PixelSprites';
 
 interface AboutPageProps {
-  onOpenAiSetup: () => void;
   onOpenTopicsBrowser: () => void;
   onBackHome: () => void;
 }
 
 export const AboutPage: React.FC<AboutPageProps> = ({
-  onOpenAiSetup,
   onOpenTopicsBrowser,
   onBackHome,
 }) => {
@@ -59,8 +56,8 @@ export const AboutPage: React.FC<AboutPageProps> = ({
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
           {[
             { value: `${ALL_TOPICS.length}+`, label: 'CURATED TOPICS', color: '#4de3ff' },
-            { value: `${AI_PROVIDERS.length}`, label: 'AI PROVIDERS', color: '#ff5d8f' },
-            { value: '0', label: 'KEYS OR COOLDOWNS', color: '#ffd166' },
+            { value: '∞', label: 'UNLIMITED DIVES', color: '#ff5d8f' },
+            { value: '0', label: 'ADS OR COOLDOWNS', color: '#ffd166' },
             { value: '7,000m', label: 'TRENCH FLOOR', color: '#bfa7ff' },
           ].map((stat) => (
             <div
@@ -143,62 +140,49 @@ export const AboutPage: React.FC<AboutPageProps> = ({
           </div>
         </div>
 
-        {/* 4. Universal AI Engine */}
+        {/* 4. Built-in Smart Engine */}
         <div className="pixel-panel p-6 space-y-4">
           <div>
             <div className="text-[10px] tracking-[0.2em] text-[#4de3ff] uppercase">
-              UNIVERSAL AI ARCHITECTURE
+              BUILT-IN SMART ENGINE
             </div>
             <h2 className="font-[var(--font-pixel)] text-3xl tracking-wider text-[#e8f1ff]">
-              POWERED BY YOUR AI OR PUTER.JS
+              NOTHING TO SET UP. JUST DIVE.
             </h2>
           </div>
 
           <p className="text-xs leading-relaxed text-[#7d93b8]">
-            Krillion has no paid server—prompt generation, answer validation, rarity scoring, and
-            trivia notes run directly from your browser using whichever AI you pick:
+            Krillion has no paid server and nothing to configure. Fresh prompts, answer checking,
+            rarity scoring, and trivia notes all happen automatically the moment you dive — no
+            accounts, no setup, no keys.
           </p>
 
           <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
             <div className="border border-[#4de3ff]/40 bg-[#050a14]/75 p-4 space-y-2">
-              <div className="flex items-center gap-2 text-xs font-bold text-[#4de3ff]">
-                <AiProviderIcon provider="local" size={16} />
-                <span>KRILLION LOCAL BRAIN (DEFAULT)</span>
-              </div>
+              <div className="text-xs font-bold text-[#4de3ff]">ENDLESS FRESH PROMPTS</div>
               <p className="text-[11px] text-[#7d93b8] leading-relaxed">
-                100% in-browser, built-in prompt bank and offline answer judge. No API key, no
-                account, no internet — instantly playable and unlimited.
+                Every dive generates broad, open-ended questions with a hidden One in a Krillion gem.
               </p>
             </div>
 
             <div className="border border-[#ff5d8f]/40 bg-[#050a14]/75 p-4 space-y-2">
-              <div className="flex items-center gap-2 text-xs font-bold text-[#ff5d8f]">
-                <AiProviderIcon provider="gemini" size={16} />
-                <span>11 CLOUD PROVIDERS</span>
-              </div>
+              <div className="text-xs font-bold text-[#ff5d8f]">SMART ANSWER CHECKING</div>
               <p className="text-[11px] text-[#7d93b8] leading-relaxed">
-                Gemini, OpenAI, Claude, Groq, OpenRouter, DeepSeek, Mistral, xAI, Together,
-                Fireworks &amp; Cerebras.
+                Real, on-topic answers are accepted; nonsense and random typing bounce right off.
               </p>
             </div>
 
             <div className="border border-[#ffd166]/40 bg-[#050a14]/75 p-4 space-y-2">
-              <div className="flex items-center gap-2 text-xs font-bold text-[#ffd166]">
-                <AiProviderIcon provider="ollama" size={16} />
-                <span>LOCALHOST AI</span>
-              </div>
+              <div className="text-xs font-bold text-[#ffd166]">RARITY SCORING</div>
               <p className="text-[11px] text-[#7d93b8] leading-relaxed">
-                Connect Ollama, LM Studio, or any OpenAI-compatible local server for 100% offline
-                play.
+                Obvious answers float; rare, real ones sink you deeper into the trench.
               </p>
             </div>
           </div>
 
           <div className="border border-white/10 bg-[#050a14]/60 p-3.5 text-[11px] text-[#7d93b8]">
-            <span className="text-[#e8f1ff] font-bold">Automatic Fallback &amp; Key Vault:</span>{' '}
-            Each provider keeps its own isolated API key in your browser. If one AI hits a rate
-            limit or goes offline, Krillion automatically falls back to your next available AI
-            agent so your dive never stops.
+            <span className="text-[#e8f1ff] font-bold">Runs itself:</span> the engine quietly keeps
+            working in the background so your dive never stalls — even if one route gets busy.
           </div>
         </div>
 
@@ -245,7 +229,7 @@ export const AboutPage: React.FC<AboutPageProps> = ({
           <span className="text-[#4de3ff] font-bold uppercase tracking-wider">
             Privacy-First Design:
           </span>{' '}
-          Krillion has no backend server, no analytics trackers, and no user accounts. All API keys,
+          Krillion has no backend server, no analytics trackers, and no user accounts. Your
           settings, dive history, and unlocked buddies remain strictly in your browser&apos;s{' '}
           <span className="text-[#e8f1ff]">localStorage</span>.
         </div>
@@ -253,13 +237,6 @@ export const AboutPage: React.FC<AboutPageProps> = ({
         {/* 7. Bottom Actions */}
         <div className="flex flex-wrap items-center justify-between gap-3 pt-2">
           <div className="flex flex-wrap gap-2.5">
-            <button
-              type="button"
-              onClick={onOpenAiSetup}
-              className="px-5 py-3 text-xs font-bold tracking-widest border border-[#4de3ff] bg-[#4de3ff]/15 text-[#4de3ff] hover:bg-[#4de3ff]/25 cursor-pointer"
-            >
-              CHOOSE AI AGENT →
-            </button>
             <button
               type="button"
               onClick={onOpenTopicsBrowser}

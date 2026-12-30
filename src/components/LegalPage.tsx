@@ -69,7 +69,7 @@ export const LegalPage: React.FC<LegalPageProps> = ({ onBackHome, onOpenAbout })
             <p>
               <span className="text-[#4de3ff] font-bold">Krillion</span> is an independent,
               non-commercial, open-source student project created for learning, experimentation,
-              and unlimited AI-powered trivia play.
+              and unlimited trivia play.
             </p>
             <div className="border border-[#ffd166]/40 bg-[#ffd166]/10 p-4 space-y-2">
               <div className="font-bold text-[#ffd166] uppercase tracking-wider text-[11px]">
@@ -83,8 +83,7 @@ export const LegalPage: React.FC<LegalPageProps> = ({ onBackHome, onOpenAbout })
                 <li>
                   Krillion is <span className="font-bold">not built to compete with Krillion</span>.
                   It runs zero ads, zero paid subscriptions, zero merch, and zero commercial
-                  monetization—it is purely a free, client-side educational sandbox powered by
-                  user-chosen AI agents or Puter.js.
+                  monetization—it is purely a free, client-side educational sandbox.
                 </li>
                 <li>
                   All original Krillion trademarks, branding, and daily puzzle datasets belong
@@ -103,8 +102,8 @@ export const LegalPage: React.FC<LegalPageProps> = ({ onBackHome, onOpenAbout })
               </ul>
             </div>
             <p className="text-[#7d93b8]">
-              AI-generated prompts, rarity estimates, and trivia facts are produced dynamically by
-              the AI model you select and may occasionally contain inaccuracies.
+              Prompts, rarity estimates, and trivia facts are generated dynamically and may
+              occasionally contain inaccuracies.
             </p>
           </div>
         )}
@@ -123,21 +122,17 @@ export const LegalPage: React.FC<LegalPageProps> = ({ onBackHome, onOpenAbout })
             <div className="space-y-2.5 text-[#7d93b8]">
               <div className="border border-white/10 bg-[#050a14]/70 p-3.5">
                 <div className="text-[#e8f1ff] font-bold mb-1">1. LocalStorage Only</div>
-                Your API keys (stored per provider in <code className="text-[#4de3ff]">krillion_ai_vault</code>),
-                settings, dive logbook, and unlocked dive buddies never leave your device except
-                when sent directly to the AI endpoint you configured.
+                Your settings, dive logbook, and unlocked dive buddies never leave your device.
+                There are no accounts and no personal profiles.
               </div>
               <div className="border border-white/10 bg-[#050a14]/70 p-3.5">
-                <div className="text-[#e8f1ff] font-bold mb-1">2. Third-Party AI Providers</div>
-                When you play, your browser communicates directly with your chosen AI provider
-                (Puter.js, Google Gemini, OpenAI, Anthropic, Groq, OpenRouter, DeepSeek, Mistral,
-                xAI, Together, Fireworks, Cerebras, or your Localhost server). Their respective
-                privacy policies apply to those API requests.
+                <div className="text-[#e8f1ff] font-bold mb-1">2. Anonymous Content Engine</div>
+                Prompts and answer checks are produced by a built-in online engine. No personal
+                information is attached to those requests.
               </div>
               <div className="border border-white/10 bg-[#050a14]/70 p-3.5">
                 <div className="text-[#e8f1ff] font-bold mb-1">3. Clearing Your Data</div>
-                You can wipe all saved AI keys anytime via <span className="text-[#e8f1ff]">Choose AI → Clear saved config</span> or
-                by clearing site data in your browser.
+                You can wipe all saved data anytime by clearing site data in your browser.
               </div>
             </div>
           </div>

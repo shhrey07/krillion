@@ -1,29 +1,20 @@
 import React from 'react';
-import { AI_PROVIDERS } from '../constants/gameData';
-import { AiConfig, GameSettings } from '../types/game';
+import { GameSettings } from '../types/game';
 
 interface SettingsModalProps {
   isOpen: boolean;
   settings: GameSettings;
-  aiConfig: AiConfig;
-  isAiConfigured: boolean;
   onUpdate: (patch: Partial<GameSettings>) => void;
-  onOpenAiSetup: () => void;
   onClose: () => void;
 }
 
 export const SettingsModal: React.FC<SettingsModalProps> = ({
   isOpen,
   settings,
-  aiConfig,
-  isAiConfigured,
   onUpdate,
-  onOpenAiSetup,
   onClose,
 }) => {
   if (!isOpen) return null;
-
-  const providerName = AI_PROVIDERS.find((p) => p.id === aiConfig.provider)?.name || aiConfig.provider;
 
   const toggles: { key: keyof GameSettings; label: string; desc: string }[] = [
     {
@@ -90,33 +81,6 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
               </div>
             );
           })}
-        </div>
-
-        <div className="mt-6 pt-4 border-t border-white/15">
-          <div className="text-[11px] tracking-widest text-[#7d93b8] uppercase mb-2">
-            AI PROVIDER CONFIGURATION
-          </div>
-          <div className="flex items-center justify-between gap-3">
-            <div className="text-xs">
-              Status:{' '}
-              <span className={isAiConfigured ? 'text-[#4de3ff]' : 'text-[#ff5d8f]'}>
-                {isAiConfigured ? 'CONFIGURED' : 'NOT SET'}
-              </span>
-              <div className="text-[11px] text-[#7d93b8]">
-                {providerName} · {aiConfig.model}
-              </div>
-            </div>
-            <button
-              type="button"
-              onClick={() => {
-                onClose();
-                onOpenAiSetup();
-              }}
-              className="px-3 py-2 text-xs font-bold tracking-wider border border-[#4de3ff]/60 text-[#4de3ff] hover:bg-[#4de3ff]/15 cursor-pointer"
-            >
-              CHANGE AI →
-            </button>
-          </div>
         </div>
       </div>
     </div>

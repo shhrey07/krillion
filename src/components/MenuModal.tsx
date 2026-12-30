@@ -9,7 +9,6 @@ interface MenuModalProps {
   onOpenTopicsBrowser: () => void;
   onOpenSettings: () => void;
   onOpenWardrobe: () => void;
-  onOpenApiKey: () => void;
   onOpenAbout: () => void;
   onOpenLegal: () => void;
   onGoHome: () => void;
@@ -23,7 +22,6 @@ export const MenuModal: React.FC<MenuModalProps> = ({
   onOpenTopicsBrowser,
   onOpenSettings,
   onOpenWardrobe,
-  onOpenApiKey,
   onOpenAbout,
   onOpenLegal,
   onGoHome,
@@ -115,16 +113,6 @@ export const MenuModal: React.FC<MenuModalProps> = ({
             className="p-2.5 border border-white/15 text-xs tracking-wider hover:border-[#4de3ff] cursor-pointer"
           >
             SETTINGS
-          </button>
-          <button
-            type="button"
-            onClick={() => {
-              onClose();
-              onOpenApiKey();
-            }}
-            className="p-2.5 border border-[#4de3ff]/50 text-[#4de3ff] text-xs tracking-wider hover:bg-[#4de3ff]/15 cursor-pointer"
-          >
-            AI PROVIDER
           </button>
           <button
             type="button"

@@ -68,44 +68,6 @@ export interface PackDefinition {
   trending?: boolean;
 }
 
-export type AiProviderId =
-  | 'local'
-  | 'puter'
-  | 'gemini'
-  | 'openai'
-  | 'anthropic'
-  | 'groq'
-  | 'openrouter'
-  | 'deepseek'
-  | 'mistral'
-  | 'xai'
-  | 'together'
-  | 'fireworks'
-  | 'cerebras'
-  | 'ollama'
-  | 'lmstudio'
-  | 'custom';
-
-export interface AiConfig {
-  provider: AiProviderId;
-  apiKey: string;
-  model: string;
-  baseUrl: string;
-}
-
-export interface ProviderPreset {
-  id: AiProviderId;
-  name: string;
-  category: 'cloud' | 'local';
-  defaultBaseUrl: string;
-  defaultModel: string;
-  suggestedModels: string[];
-  requiresKey: boolean;
-  needsBaseUrl: boolean;
-  keyUrl?: string;
-  note?: string;
-}
-
 export interface EvaluatedAnswerResult {
   valid: boolean;
   canonicalAnswer: string;

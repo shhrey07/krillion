@@ -19,7 +19,6 @@
   <p>
     <a href="#-how-it-works">How It Works</a> •
     <a href="#-features">Features</a> •
-    <a href="#-supported-ai-providers">AI Providers</a> •
     <a href="#-topics-browser">Topics</a> •
     <a href="#-local-development">Local Setup</a>
   </p>
@@ -50,39 +49,18 @@ Each dive gives you **7 broad, open-ended prompts** with **25 seconds** on the c
 - **Broad Multi-Angle Prompts** — Every dive mixes 7 distinct prompt formats (trait-based, era-based, taxonomy, lateral/wordplay, sensory, situational, and fictional) and pre-generates a hidden **One in a Krillion** answer with trivia.
 - **Retro Deep-Sea UI & Animations** — CRT scanlines, animated ocean descent with rising bubbles and tier-threshold flashes, 8-bit Web Audio synth, Colorblind palette, Low-Power mode, and 9 unlockable pixel Dive Buddies.
 - **Mobile-First Keyboard & Viewport** — Built with `100dvh`, `interactive-widget=resizes-content`, `visualViewport` tracking, quick-clear input, and `Enter` navigation.
-- **Privacy-First (`localStorage` Only)** — No backend database or tracking. All API keys, settings, dive history, and unlocked buddies stay strictly in your browser.
+- **Privacy-First (`localStorage` Only)** — No backend database or tracking. Your settings, dive history, and unlocked buddies stay strictly in your browser.
 
 ---
 
-## 🤖 Supported AI Providers
+## ⚙️ Under the Hood
 
-Start playing immediately with **Puter.js** (free, no API key required), or pick any AI agent right from the start menu:
+Krillion ships with a built-in **smart engine** — nothing to configure, no accounts, no keys.
 
-<details>
-<summary><strong>View all 15 supported AI providers (Cloud + Localhost)</strong></summary>
-
-| Category | Provider | Default Model | Auth |
-| :--- | :--- | :--- | :--- |
-| **Free / Browser-Native** | **Puter AI** *(Default)* | `gpt-4o-mini` | No API key required |
-| **Cloud** | **Google Gemini** | `gemini-3.5-flash-lite` | API Key |
-| **Cloud** | **OpenAI** | `gpt-4o-mini` | API Key |
-| **Cloud** | **Anthropic Claude** | `claude-3-5-haiku-latest` | API Key |
-| **Cloud** | **Groq** | `llama-3.3-70b-versatile` | API Key |
-| **Cloud** | **OpenRouter** | `google/gemini-2.5-flash` | API Key |
-| **Cloud** | **DeepSeek** | `deepseek-chat` | API Key |
-| **Cloud** | **Mistral** | `mistral-small-latest` | API Key |
-| **Cloud** | **xAI Grok** | `grok-3-mini` | API Key |
-| **Cloud** | **Together AI** | `meta-llama/Llama-3.3-70B-Instruct-Turbo` | API Key |
-| **Cloud** | **Fireworks AI** | `accounts/fireworks/models/qwen3-235b-a22b` | API Key |
-| **Cloud** | **Cerebras** | `qwen-3.8-27b` | API Key |
-| **Localhost** | **Ollama** | `llama3.2` | Optional (`http://localhost:11434/v1`) |
-| **Localhost** | **LM Studio** | `local-model` | Optional (`http://localhost:1234/v1`) |
-| **Custom** | **Custom OpenAI URL** | `default` | Optional (any `/v1/chat/completions`) |
-
-</details>
-
-> [!TIP]
-> **Per-Provider Key Vault & Automatic Fallback:** Each provider stores its own API key independently. If your active AI provider hits a rate limit or goes offline, Krillion automatically falls back to your next available configured AI so your dive never stalls.
+- **Endless fresh prompts** generated on the fly for any topic.
+- **Smart answer checking** that accepts real, on-topic answers (even obscure ones) and rejects nonsense or off-topic guesses.
+- **Rarity scoring** across 50,000 simulated players.
+- **Silent auto-retry:** the engine quietly falls back behind the scenes, so a busy route never stalls your dive.
 
 ---
 
