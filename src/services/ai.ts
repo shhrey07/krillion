@@ -4,29 +4,22 @@ import { looksLikeGibberish, normalizeAnswerKey } from '../utils/text';
 
 export type { EvaluatedAnswerResult } from '../types/game';
 
-// ── Built-in AI access ───────────────────────────────────────────────────────
-// Groq runs first (fast, generous free limits); Gemini is the automatic
-// fallback with its own rotation. Players never paste a key.
-const GROQ_API_KEYS = ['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'];
-const GROQ_BASE = 'https://api.groq.com/openai/v1';
-const GROQ_MODEL = 'openai/gpt-oss-120b';
+// ── Built-in engine (Puter.js) ───────────────────────────────────────────────
+// Puter runs in the browser with no API key. On first use it may ask the player
+// to sign in to a free Puter account, after which play is unlimited.
+const PUTER_MODEL = 'gpt-4o-mini';
 
-const GEMINI_API_KEYS = [
-  'AQ.Ab8RN6LDQ1C4aOuW8ZJQO2M-3-iVtdO_sQYPUVH-LlOhUWamtw',
-  'AQ.Ab8RN6IbeIiM22G_FRARSGf2hT5VNg0KZij2NukS7cymyo-88A',
-];
-const GEMINI_BASE = 'https://generativelanguage.googleapis.com/v1beta';
-const GEMINI_JUDGE_MODEL = 'gemini-3.5-flash-lite';
-const GEMINI_GENERATOR_MODEL = 'gemini-3.5-flash';
-
-// Rotate the starting Gemini key so load is spread and a dead key is skipped fast.
-let geminiKeyCursor = 0;
-
-function geminiKeyOrder(): string[] {
-  const n = GEMINI_API_KEYS.length;
-  const out: string[] = [];
-  for (let i = 0; i < n; i++) out.push(GEMINI_API_KEYS[(geminiKeyCursor + i) % n]);
-  return out;
+declare global {
+  interface Window {
+    puter?: {
+      ai: {
+        chat: (
+          prompt: string | { role: string; content: string }[],
+          options?: { model?: string; temperature?: number }
+        ) => Promise<{ message?: { content?: string | { text?: string }[] }; text?: string } | string>;
+      };
+    };
+  }
 }
 
 function sanitizeJsonText(text: string): string {
@@ -97,135 +90,40 @@ function extractJson<T>(raw: string): T {
   throw new Error('The engine returned an unexpected response.');
 }
 
-// ── Provider calls ───────────────────────────────────────────────────────────
-async function callGroqJson<T>(
+// Ask the built-in engine for a single JSON object.
+async function callEngineJson<T>(
   systemInstruction: string,
   userPrompt: string,
   temperature: number
 ): Promise<T> {
-  let lastError: unknown;
-  for (const key of GROQ_API_KEYS) {
-    try {
-      const res = await fetch(`${GROQ_BASE}/chat/completions`, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          Authorization: `Bearer ${key}`,
-        },
-        body: JSON.stringify({
-          model: GROQ_MODEL,
-          temperature,
-          response_format: { type: 'json_object' },
-          messages: [
-            {
-              role: 'system',
-              content: `${systemInstruction}\n\nRespond with a single JSON object only.`,
-            },
-            { role: 'user', content: userPrompt },
-          ],
-        }),
-      });
-
-      if (!res.ok) {
-        let msg = `Groq API error (${res.status})`;
-        try {
-          const j = await res.json();
-          if (j?.error?.message) msg = j.error.message;
-        } catch {
-          // ignore
-        }
-        throw new Error(msg);
-      }
-
-      const data = await res.json();
-      const text = data?.choices?.[0]?.message?.content;
-      if (!text) throw new Error('Groq returned an empty response.');
-      return extractJson<T>(text);
-    } catch (err) {
-      lastError = err;
-    }
-  }
-  throw lastError instanceof Error ? lastError : new Error('Groq is unavailable right now.');
-}
-
-async function callGeminiJson<T>(
-  model: string,
-  systemInstruction: string,
-  userPrompt: string,
-  schema: Record<string, unknown>,
-  temperature: number
-): Promise<T> {
-  const keys = geminiKeyOrder();
-  let lastError: unknown;
-
-  for (let i = 0; i < keys.length; i++) {
-    const key = keys[i];
-    try {
-      const res = await fetch(
-        `${GEMINI_BASE}/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(key)}`,
-        {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            system_instruction: { parts: [{ text: systemInstruction }] },
-            contents: [{ role: 'user', parts: [{ text: userPrompt }] }],
-            generationConfig: {
-              temperature,
-              responseMimeType: 'application/json',
-              responseSchema: schema,
-            },
-          }),
-        }
-      );
-
-      if (!res.ok) {
-        let msg = `Gemini API error (${res.status})`;
-        try {
-          const j = await res.json();
-          if (j?.error?.message) msg = j.error.message;
-        } catch {
-          // ignore
-        }
-        throw new Error(msg);
-      }
-
-      const data = await res.json();
-      const parts = data?.candidates?.[0]?.content?.parts;
-      const text = Array.isArray(parts)
-        ? parts.map((p: { text?: string }) => p.text || '').join('')
-        : '';
-      if (!text) throw new Error('Gemini returned an empty response.');
-
-      geminiKeyCursor = (geminiKeyCursor + i) % GEMINI_API_KEYS.length;
-      return extractJson<T>(text);
-    } catch (err) {
-      lastError = err;
-    }
+  if (!window.puter?.ai?.chat) {
+    throw new Error('The engine is still waking up. Please wait a moment and try again.');
   }
 
-  throw lastError instanceof Error ? lastError : new Error('Gemini is unavailable right now.');
-}
+  const res = await window.puter.ai.chat(
+    [
+      {
+        role: 'system',
+        content: `${systemInstruction}\n\nRespond with a single JSON object only (no markdown, no extra text).`,
+      },
+      { role: 'user', content: userPrompt },
+    ],
+    { model: PUTER_MODEL, temperature }
+  );
 
-// Try Groq first, then Gemini (which rotates its own keys). `schema` is used
-// only by Gemini; Groq gets the JSON shape from the system instruction.
-async function callAiJson<T>(
-  systemInstruction: string,
-  userPrompt: string,
-  schema: Record<string, unknown>,
-  temperature: number,
-  geminiModel: string
-): Promise<T> {
-  try {
-    return await callGroqJson<T>(systemInstruction, userPrompt, temperature);
-  } catch (groqErr) {
-    try {
-      return await callGeminiJson<T>(geminiModel, systemInstruction, userPrompt, schema, temperature);
-    } catch (geminiErr) {
-      // Keep internal provider details out of the UI — just report a busy engine.
-      console.error('[krillion] engine request failed', groqErr, geminiErr);
-      throw new Error('The engine is busy right now. Please try again.');
-    }
+  let text = '';
+  if (typeof res === 'string') {
+    text = res;
+  } else if (typeof res?.text === 'string') {
+    text = res.text;
+  } else if (typeof res?.message?.content === 'string') {
+    text = res.message.content;
+  } else if (Array.isArray(res?.message?.content)) {
+    text = res.message.content.map((c) => c.text || '').join('');
   }
+  if (!text) throw new Error('The engine returned an empty response.');
+
+  return extractJson<T>(text);
 }
 
 // ── Dive generation ──────────────────────────────────────────────────────────
@@ -289,48 +187,14 @@ ${topicClause}
 ${avoidClause}
 Use these ${PROMPTS_PER_DIVE} different angles so every single prompt feels fresh and different: ${shuffledAngles.join(', ')}.`;
 
-  const schema = {
-    type: 'OBJECT',
-    properties: {
-      items: {
-        type: 'ARRAY',
-        items: {
-          type: 'OBJECT',
-          properties: {
-            prompt: { type: 'STRING' },
-            krillionAnswer: { type: 'STRING' },
-            krillionNote: { type: 'STRING' },
-            sampleAnswers: {
-              type: 'ARRAY',
-              items: {
-                type: 'OBJECT',
-                properties: {
-                  answer: { type: 'STRING' },
-                  tier: {
-                    type: 'STRING',
-                    enum: ['plankton', 'tooclever', 'schooler', 'rare', 'deepcut'],
-                  },
-                  note: { type: 'STRING' },
-                },
-                required: ['answer', 'tier'],
-              },
-            },
-          },
-          required: ['prompt', 'krillionAnswer', 'krillionNote', 'sampleAnswers'],
-        },
-      },
-    },
-    required: ['items'],
-  };
-
-  const result = await callAiJson<{
+  const result = await callEngineJson<{
     items: {
       prompt: string;
       krillionAnswer: string;
       krillionNote: string;
       sampleAnswers: { answer: string; tier: Exclude<TierId, 'miss' | 'krillion'>; note?: string }[];
     }[];
-  }>(systemInstruction, userPrompt, schema, 1.0, GEMINI_GENERATOR_MODEL);
+  }>(systemInstruction, userPrompt, 1.0);
 
   const cleaned: GeneratedPrompt[] = (result.items || [])
     .filter((item) => item.prompt?.trim() && item.krillionAnswer?.trim())
@@ -356,7 +220,7 @@ Use these ${PROMPTS_PER_DIVE} different angles so every single prompt feels fres
       };
     });
 
-  // Occasionally a model returns fewer than requested; accept whatever we got
+  // Occasionally the model returns fewer than requested; accept whatever we got
   // so the dive still starts (the endless prefetch tops it up in the background).
   if (cleaned.length === 0) {
     throw new Error('Could not load this dive. Please try again.');
@@ -464,30 +328,14 @@ Return JSON with shape:
   const userPrompt = `Prompt: "${promptItem.prompt}"
 Player's answer: "${trimmed}"`;
 
-  const schema = {
-    type: 'OBJECT',
-    properties: {
-      valid: { type: 'BOOLEAN' },
-      canonicalAnswer: { type: 'STRING' },
-      tier: {
-        type: 'STRING',
-        enum: ['plankton', 'tooclever', 'schooler', 'rare', 'deepcut', 'krillion'],
-      },
-      trivia: { type: 'STRING' },
-      simulatedPlayers: { type: 'INTEGER' },
-      rejectReason: { type: 'STRING' },
-    },
-    required: ['valid', 'canonicalAnswer', 'tier', 'trivia', 'simulatedPlayers'],
-  };
-
-  const res = await callAiJson<{
+  const res = await callEngineJson<{
     valid: boolean | string;
     canonicalAnswer: string;
     tier: Exclude<TierId, 'miss'>;
     trivia: string;
     simulatedPlayers: number | string;
     rejectReason?: string;
-  }>(systemInstruction, userPrompt, schema, 0.3, GEMINI_JUDGE_MODEL);
+  }>(systemInstruction, userPrompt, 0.3);
 
   // A curated answer is always valid — never let the judge reject it.
   if (curated) {

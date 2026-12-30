@@ -153,8 +153,8 @@ export const AboutPage: React.FC<AboutPageProps> = ({
 
           <p className="text-xs leading-relaxed text-[#7d93b8]">
             Krillion has no paid server and nothing to configure. Fresh prompts, answer checking,
-            rarity scoring, and trivia notes all happen automatically the moment you dive — no
-            accounts, no setup, no keys.
+            rarity scoring, and trivia notes all happen automatically the moment you dive — just a
+            one-time free sign-in and you&apos;re off.
           </p>
 
           <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
@@ -181,8 +181,8 @@ export const AboutPage: React.FC<AboutPageProps> = ({
           </div>
 
           <div className="border border-white/10 bg-[#050a14]/60 p-3.5 text-[11px] text-[#7d93b8]">
-            <span className="text-[#e8f1ff] font-bold">Runs itself:</span> the engine quietly keeps
-            working in the background so your dive never stalls — even if one route gets busy.
+            <span className="text-[#e8f1ff] font-bold">Runs itself:</span> no servers of ours to
+            babysit — just jump in and dive.
           </div>
         </div>
 

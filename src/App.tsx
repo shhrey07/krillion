@@ -606,7 +606,7 @@ export function App() {
               {/* Featured Mode Card (narrower like Puffer Party card on Krillion) */}
               <div className="relative pt-2 w-full sm:w-[340px]">
                 <div className="absolute top-0 left-3 z-10 bg-[#4de3ff] text-[#050a14] text-[9px] font-bold tracking-widest px-2 py-0.5 uppercase">
-                  UNLIMITED · ANY AI
+                  UNLIMITED · FREE TO PLAY
                 </div>
                 <div
                   onClick={() => setPacksExpanded((e) => !e)}

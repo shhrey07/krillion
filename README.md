@@ -55,12 +55,11 @@ Each dive gives you **7 broad, open-ended prompts** with **25 seconds** on the c
 
 ## ⚙️ Under the Hood
 
-Krillion ships with a built-in **smart engine** — nothing to configure, no accounts, no keys.
+Krillion is powered by **Puter.js** — free and browser-native, with no API keys to manage. On your first dive, Puter may ask you to sign in to a free Puter account; after that, play is unlimited.
 
 - **Endless fresh prompts** generated on the fly for any topic.
 - **Smart answer checking** that accepts real, on-topic answers (even obscure ones) and rejects nonsense or off-topic guesses.
 - **Rarity scoring** across 50,000 simulated players.
-- **Silent auto-retry:** the engine quietly falls back behind the scenes, so a busy route never stalls your dive.
 
 ---
 
