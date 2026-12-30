@@ -1,5 +1,5 @@
 import React from 'react';
-import { DESCENT_TIER_LINES, TIERS } from '../constants/gameData';
+import { AI_PROVIDERS, DESCENT_TIER_LINES, TIERS } from '../constants/gameData';
 import { ALL_TOPICS } from '../constants/topics';
 import { AiProviderIcon } from './AiProviderIcons';
 import { PixelBuddySprite, TierPixelIcon } from './PixelSprites';
@@ -58,8 +58,8 @@ export const AboutPage: React.FC<AboutPageProps> = ({
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
           {[
             { value: `${ALL_TOPICS.length}+`, label: 'CURATED TOPICS', color: '#4de3ff' },
-            { value: '15', label: 'AI PROVIDERS', color: '#ff5d8f' },
-            { value: '0', label: 'ADS OR COOLDOWNS', color: '#ffd166' },
+            { value: `${AI_PROVIDERS.length}`, label: 'AI PROVIDERS', color: '#ff5d8f' },
+            { value: '0', label: 'KEYS OR COOLDOWNS', color: '#ffd166' },
             { value: '7,000m', label: 'TRENCH FLOOR', color: '#bfa7ff' },
           ].map((stat) => (
             <div
@@ -161,11 +161,12 @@ export const AboutPage: React.FC<AboutPageProps> = ({
           <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
             <div className="border border-[#4de3ff]/40 bg-[#050a14]/75 p-4 space-y-2">
               <div className="flex items-center gap-2 text-xs font-bold text-[#4de3ff]">
-                <AiProviderIcon provider="puter" size={16} />
-                <span>PUTER.JS (DEFAULT)</span>
+                <AiProviderIcon provider="local" size={16} />
+                <span>KRILLION LOCAL BRAIN (DEFAULT)</span>
               </div>
               <p className="text-[11px] text-[#7d93b8] leading-relaxed">
-                Free, browser-native AI with zero API key required. Start playing right away.
+                100% in-browser, built-in prompt bank and offline answer judge. No API key, no
+                account, no internet — instantly playable and unlimited.
               </p>
             </div>
 

@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { AI_PROVIDERS } from '../constants/gameData';
 import { fetchAvailableModels, loadProviderVault, validateAiConfig } from '../services/ai';
 import { AiConfig, AiProviderId } from '../types/game';
@@ -33,6 +33,22 @@ export const AiSetupModal: React.FC<AiSetupModalProps> = ({
   const [fetchedModels, setFetchedModels] = useState<string[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [success, setSuccess] = useState(false);
+
+  // Re-sync the wizard with the active config every time it opens, so a provider
+  // chosen from the landing picker is reflected here instead of a stale selection.
+  useEffect(() => {
+    if (!isOpen) return;
+    setStep(1);
+    setProvider(initialConfig.provider);
+    setApiKey(initialConfig.apiKey);
+    setModel(initialConfig.model);
+    setBaseUrl(initialConfig.baseUrl);
+    setShowCustomUrl(false);
+    setShowKey(false);
+    setFetchedModels([]);
+    setError(null);
+    setSuccess(false);
+  }, [isOpen, initialConfig]);
 
   if (!isOpen) return null;
 

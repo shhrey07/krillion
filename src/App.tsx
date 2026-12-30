@@ -52,10 +52,10 @@ const LS_SETTINGS = 'krillion_settings';
 const LS_LOGBOOK = 'krillion_logbook';
 
 const DEFAULT_AI_CONFIG: AiConfig = {
-  provider: 'puter',
+  provider: 'local',
   apiKey: '',
-  model: 'gpt-4o-mini',
-  baseUrl: 'puter://js.puter.com/v2/',
+  model: 'krillion-local',
+  baseUrl: 'local://krillion',
 };
 
 const DEFAULT_SETTINGS: GameSettings = {
@@ -86,6 +86,7 @@ function loadJson<T>(key: string, fallback: T): T {
 }
 
 function isAiConfigReady(cfg: AiConfig): boolean {
+  if (cfg.provider === 'local') return true; // offline brain always works
   const preset = AI_PROVIDERS.find((p) => p.id === cfg.provider);
   if (!cfg.baseUrl.trim() || !cfg.model.trim()) return false;
   if (preset?.requiresKey && !cfg.apiKey.trim()) return false;
@@ -96,7 +97,13 @@ function loadInitialAiConfig(): { config: AiConfig; hasSaved: boolean } {
   try {
     const raw = localStorage.getItem(LS_AI_CONFIG);
     if (raw) {
-      return { config: { ...DEFAULT_AI_CONFIG, ...JSON.parse(raw) }, hasSaved: true };
+      const saved = { ...DEFAULT_AI_CONFIG, ...JSON.parse(raw) } as AiConfig;
+      // Migrate the old keyless Puter default to the offline brain so the game
+      // plays instantly with no key/account by default.
+      if (saved.provider === 'puter' && !saved.apiKey.trim()) {
+        return { config: { ...DEFAULT_AI_CONFIG }, hasSaved: true };
+      }
+      return { config: saved, hasSaved: true };
     }
     const legacyKey = localStorage.getItem(LS_LEGACY_GEMINI_KEY);
     if (legacyKey) {
@@ -363,7 +370,11 @@ export function App() {
           setAnswerInput('');
         }
         setPhase('playing');
-        setTimeout(() => inputRef.current?.focus(), 40);
+        setTimeout(() => {
+          inputRef.current?.focus();
+          // Keep the rejected text but highlight it so the player can retype instantly.
+          if (!settings.clearRejectedEntries) inputRef.current?.select();
+        }, 40);
         return;
       }
 
@@ -386,8 +397,11 @@ export function App() {
       setPhase('descending');
     } catch (err) {
       soundEngine.invalid();
-      setRejectNotice(err instanceof Error ? err.message : 'Gemini error. Try again.');
+      setRejectNotice(
+        err instanceof Error ? `AI error: ${err.message}` : 'AI error. Try again.'
+      );
       setPhase('playing');
+      setTimeout(() => inputRef.current?.focus(), 40);
     } finally {
       evaluatingRef.current = false;
     }

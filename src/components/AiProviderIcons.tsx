@@ -6,6 +6,17 @@ export const AiProviderIcon: React.FC<{ provider: AiProviderId; size?: number }>
   size = 16,
 }) => {
   switch (provider) {
+    case 'local':
+      return (
+        <svg width={size} height={size} viewBox="0 0 16 16" style={{ imageRendering: 'pixelated' }} aria-hidden="true">
+          <rect x="5" y="2" width="6" height="2" fill="#4de3ff" />
+          <rect x="3" y="4" width="2" height="8" fill="#4de3ff" />
+          <rect x="11" y="4" width="2" height="8" fill="#4de3ff" />
+          <rect x="5" y="12" width="6" height="2" fill="#4de3ff" />
+          <rect x="5" y="5" width="6" height="6" fill="#0b1528" />
+          <rect x="6" y="6" width="4" height="4" fill="#ffd166" />
+        </svg>
+      );
     case 'puter':
       return (
         <svg width={size} height={size} viewBox="0 0 16 16" style={{ imageRendering: 'pixelated' }} aria-hidden="true">

@@ -164,6 +164,17 @@ export const DIVE_BUDDIES: BuddyDefinition[] = [
 
 export const AI_PROVIDERS: ProviderPreset[] = [
   {
+    id: 'local',
+    name: 'Krillion Local Brain',
+    category: 'local',
+    defaultBaseUrl: 'local://krillion',
+    defaultModel: 'krillion-local',
+    suggestedModels: ['krillion-local'],
+    requiresKey: false,
+    needsBaseUrl: false,
+    note: 'Runs 100% in your browser with a built-in prompt bank and offline answer judge. No API key, no account, no internet, unlimited dives — instantly playable.',
+  },
+  {
     id: 'puter',
     name: 'Puter AI (Free · No Key)',
     category: 'cloud',
@@ -332,3 +343,14 @@ export const AI_PROVIDERS: ProviderPreset[] = [
 
 export const ROUND_DURATION_SECONDS = 25;
 export const PROMPTS_PER_DIVE = 7;
+
+// Approximate player counts per tier (out of 50,000), used by the offline judge
+// and as a fallback when an AI provider omits its own estimate.
+export const TIER_PLAYER_ESTIMATES: Record<Exclude<TierId, 'miss'>, number> = {
+  plankton: 18000,
+  tooclever: 7500,
+  schooler: 4200,
+  rare: 1100,
+  deepcut: 260,
+  krillion: 40,
+};

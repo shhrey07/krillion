@@ -69,6 +69,7 @@ export interface PackDefinition {
 }
 
 export type AiProviderId =
+  | 'local'
   | 'puter'
   | 'gemini'
   | 'openai'
@@ -103,6 +104,17 @@ export interface ProviderPreset {
   needsBaseUrl: boolean;
   keyUrl?: string;
   note?: string;
+}
+
+export interface EvaluatedAnswerResult {
+  valid: boolean;
+  canonicalAnswer: string;
+  tier: Exclude<TierId, 'miss'>;
+  trivia: string;
+  simulatedPlayers: number;
+  totalSimulatedPool: number;
+  tierExamples: TierExample[];
+  rejectReason?: string;
 }
 
 export interface GameSettings {
