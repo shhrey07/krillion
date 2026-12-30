@@ -46,10 +46,10 @@ import {
 } from './types/game';
 import { soundEngine } from './utils/sound';
 
-const LS_AI_CONFIG = 'krollion_ai_config';
-const LS_LEGACY_GEMINI_KEY = 'krollion_gemini_api_key';
-const LS_SETTINGS = 'krollion_settings';
-const LS_LOGBOOK = 'krollion_logbook';
+const LS_AI_CONFIG = 'krillion_ai_config';
+const LS_LEGACY_GEMINI_KEY = 'krillion_gemini_api_key';
+const LS_SETTINGS = 'krillion_settings';
+const LS_LOGBOOK = 'krillion_logbook';
 
 const DEFAULT_AI_CONFIG: AiConfig = {
   provider: 'puter',
@@ -262,7 +262,7 @@ export function App() {
         points: 0,
         depthMeters: 0,
         trivia: pItem.krillionNote
-          ? `One in a Krollion was "${pItem.krillionAnswer}" — ${pItem.krillionNote}`
+          ? `One in a Krillion was "${pItem.krillionAnswer}" — ${pItem.krillionNote}`
           : '',
         simulatedPlayers: 0,
         totalSimulatedPool: 50000,
@@ -555,7 +555,7 @@ export function App() {
             {/* Upper Sky Title */}
             <div className="text-center mt-2 sm:mt-4">
               <h1 className="ds-title">
-                {'KROLLION'.split('').map((ch, i) => (
+                {'KRILLION'.split('').map((ch, i) => (
                   <span key={i} style={{ animationDelay: `${i * 0.14}s` }}>
                     {ch}
                   </span>
@@ -563,6 +563,9 @@ export function App() {
               </h1>
               <div className="ds-tagline font-bold mt-2 sm:mt-3">
                 THE UNLIMITED DIVE
+              </div>
+              <div className="text-[10px] sm:text-[11px] tracking-[0.18em] text-[#102e47]/85 mt-1.5 font-bold uppercase">
+                Created by Shhrey
               </div>
               <div className="text-[11px] sm:text-xs text-[#102e47] mt-1.5 sm:mt-2 font-medium px-2">
                 7 prompts · 25 seconds each · rarer answers sink deeper
@@ -815,7 +818,7 @@ export function App() {
                 GENERATING 7 BROAD PROMPTS...
               </div>
               <div className="text-xs text-[#7d93b8]">
-                AI is crafting open-ended prompts &amp; hidden One in a Krollion answers
+                AI is crafting open-ended prompts &amp; hidden One in a Krillion answers
                 {customTopic.trim() ? ` for "${customTopic.trim()}"` : ` (${selectedPack.name})`}.
               </div>
               {aiConfig.provider === 'puter' && (

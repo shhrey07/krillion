@@ -35,7 +35,7 @@ export const MenuModal: React.FC<MenuModalProps> = ({
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 backdrop-blur-sm p-4">
       <div className="pixel-panel w-full max-w-md p-6 text-[#e8f1ff]">
         <div className="flex items-center justify-between mb-4">
-          <div className="krollion-title-sm">KROLLION</div>
+          <div className="krillion-title-sm">KRILLION</div>
           <button
             type="button"
             onClick={onClose}
@@ -149,7 +149,7 @@ export const MenuModal: React.FC<MenuModalProps> = ({
         </div>
 
         <div className="text-center text-[11px] text-[#7d93b8] pt-2 border-t border-white/10">
-          one in a krollion · free &amp; unlimited
+created by shhrey · one in a krillion
         </div>
       </div>
     </div>

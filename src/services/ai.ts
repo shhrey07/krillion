@@ -1,7 +1,7 @@
 import { AI_PROVIDERS, PROMPTS_PER_DIVE, TIERS } from '../constants/gameData';
 import { AiConfig, AiProviderId, GeneratedPrompt, TierExample, TierId } from '../types/game';
 
-const LS_AI_VAULT = 'krollion_ai_vault';
+const LS_AI_VAULT = 'krillion_ai_vault';
 
 export type ProviderVault = Partial<Record<AiProviderId, AiConfig>>;
 
@@ -262,8 +262,8 @@ async function callAiJson<T>(
     headers['Authorization'] = `Bearer ${key}`;
   }
   if (config.provider === 'openrouter') {
-    headers['HTTP-Referer'] = typeof window !== 'undefined' ? window.location.origin : 'https://krollion.app';
-    headers['X-Title'] = 'Krollion';
+    headers['HTTP-Referer'] = typeof window !== 'undefined' ? window.location.origin : 'https://krillion.app';
+    headers['X-Title'] = 'Krillion';
   }
 
   const body: Record<string, unknown> = {
@@ -455,14 +455,14 @@ export async function generateDivePrompts(
       ? `Avoid repeating: ${recentPrompts.slice(-10).join(' | ')}`
       : '';
 
-  const systemInstruction = `You design wildly varied, broad, open-ended trivia prompts for Krollion (the reverse-Family-Feud obscurity game).
+  const systemInstruction = `You design wildly varied, broad, open-ended trivia prompts for Krillion (the reverse-Family-Feud obscurity game).
 
 CRITICAL RULES:
 1. EVERY prompt MUST be BROAD and OPEN-ENDED with 50+ valid answers (never a single-answer question).
 2. Vary phrasing across all 7 prompts (trait-based, era/decade, taxonomy, place/origin, everyday object, lateral/wordplay, pop-culture).
 3. Keep each prompt 4 to 11 words. Never use unescaped double quotes inside JSON strings.
 4. For EACH prompt, generate:
-   - krillionAnswer: A real, 100% valid, super-obscure "One in a Krollion" (+100 pts) answer.
+   - krillionAnswer: A real, 100% valid, super-obscure "One in a Krillion" (+100 pts) answer.
    - krillionNote: One short sentence explaining why it fits.
    - sampleAnswers: 4 concise example answers for "plankton", "schooler", "rare", and "deepcut" (no notes needed on sampleAnswers).
 
@@ -496,7 +496,7 @@ Return valid JSON:
   ];
   const shuffledAngles = [...anglePool].sort(() => Math.random() - 0.5).slice(0, PROMPTS_PER_DIVE);
 
-  const userPrompt = `Generate exactly ${PROMPTS_PER_DIVE} distinct, broad Krollion prompts with their One in a Krillion answers and tier examples.
+  const userPrompt = `Generate exactly ${PROMPTS_PER_DIVE} distinct, broad Krillion prompts with their One in a Krillion answers and tier examples.
 ${topicClause}
 ${avoidClause}
 Use these ${PROMPTS_PER_DIVE} different angles so every single prompt feels fresh and different: ${shuffledAngles.join(', ')}.`;
@@ -581,7 +581,7 @@ export async function evaluateAnswer(
   promptItem: GeneratedPrompt,
   rawAnswer: string
 ): Promise<EvaluatedAnswerResult> {
-  const systemInstruction = `You are the judge and rarity oracle for Krollion, an obscurity trivia game where rarer valid answers score deeper ocean meters.
+  const systemInstruction = `You are the judge and rarity oracle for Krillion, an obscurity trivia game where rarer valid answers score deeper ocean meters.
 Given a broad prompt and a player's answer:
 1. Determine if the answer is factually valid and fits the prompt (accept minor spelling typos if unambiguous, and normalize capitalization in canonicalAnswer). Reject gibberish, non-existent things, or answers that do not fit.
 2. If valid, classify rarity among 50,000 English-speaking trivia players:

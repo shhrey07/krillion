@@ -64,8 +64,8 @@ export const TIERS: Record<TierId, TierMeta> = {
   },
   krillion: {
     id: 'krillion',
-    label: 'ONE IN A KROLLION',
-    shortLabel: 'Krollion',
+    label: 'ONE IN A KRILLION',
+    shortLabel: 'Krillion',
     points: 100,
     depthMeters: 1000,
     color: '#ffd166',
@@ -135,7 +135,7 @@ export function getBearingRank(score: number): { title: string; subtitle: string
     };
   }
   return {
-    title: 'One in a krollion',
+    title: 'One in a krillion',
     subtitle: 'Trench dweller. Absurd.',
     color: '#ffd166',
   };

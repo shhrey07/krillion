@@ -1,4 +1,4 @@
 User-agent: *
 Allow: /
 
-Sitemap: https://krollion.vercel.app/sitemap.xml
+Sitemap: https://krillion.vercel.app/sitemap.xml

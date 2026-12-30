@@ -20,7 +20,7 @@ export const AboutPage: React.FC<AboutPageProps> = ({
       <div className="max-w-3xl mx-auto space-y-6 pb-20">
         {/* Top Bar */}
         <div className="flex items-center justify-between">
-          <div className="krollion-title-sm">KROLLION</div>
+          <div className="krillion-title-sm">KRILLION</div>
           <button
             type="button"
             onClick={onBackHome}
@@ -38,21 +38,19 @@ export const AboutPage: React.FC<AboutPageProps> = ({
             </div>
             <div>
               <div className="text-[11px] tracking-[0.24em] text-[#4de3ff] uppercase">
-                ABOUT KROLLION · OPEN, FREE &amp; UNLIMITED
+                ABOUT KRILLION · CREATED BY SHHREY
               </div>
               <h1 className="font-[var(--font-pixel)] text-4xl sm:text-5xl tracking-wider text-[#ff5d8f] mt-0.5">
-                BUILT BY A STUDENT
+                CREATED BY SHHREY
               </h1>
             </div>
           </div>
 
           <p className="text-sm leading-relaxed text-[#e8f1ff]/90">
-            <span className="text-[#4de3ff] font-bold">Krollion</span> was created by a student,
-            inspired by Krillion, as a{' '}
-            <span className="text-[#ffd166] font-bold">100% free and unlimited</span> game—built so
-            anyone can dive as many times as they want without daily cooldowns, paywalls, or ads.
-            Every round challenges you to think beyond the obvious answer and sink as deep into
-            the ocean trench as your trivia memory can take you.
+            <span className="text-[#4de3ff] font-bold">Krillion</span> is a deep-sea rarity trivia game{' '}
+            <span className="text-[#ffd166] font-bold">created by Shhrey</span>. Obvious answers float
+            near the surface. Rare, real answers sink you deeper into the trench.
+            Each dive gives you 7 broad prompts, 25 seconds each — think beyond the first thing everyone says.
           </p>
         </div>
 
@@ -156,7 +154,7 @@ export const AboutPage: React.FC<AboutPageProps> = ({
           </div>
 
           <p className="text-xs leading-relaxed text-[#7d93b8]">
-            Krollion has no paid server—prompt generation, answer validation, rarity scoring, and
+            Krillion has no paid server—prompt generation, answer validation, rarity scoring, and
             trivia notes run directly from your browser using whichever AI you pick:
           </p>
 
@@ -197,7 +195,7 @@ export const AboutPage: React.FC<AboutPageProps> = ({
           <div className="border border-white/10 bg-[#050a14]/60 p-3.5 text-[11px] text-[#7d93b8]">
             <span className="text-[#e8f1ff] font-bold">Automatic Fallback &amp; Key Vault:</span>{' '}
             Each provider keeps its own isolated API key in your browser. If one AI hits a rate
-            limit or goes offline, Krollion automatically falls back to your next available AI
+            limit or goes offline, Krillion automatically falls back to your next available AI
             agent so your dive never stops.
           </div>
         </div>
@@ -217,7 +215,7 @@ export const AboutPage: React.FC<AboutPageProps> = ({
             {[
               {
                 title: 'Broad Multi-Angle Prompts',
-                desc: 'Every dive mixes 7 distinct prompt formats and pre-generates a hidden One in a Krollion gem.',
+                desc: 'Every dive mixes 7 distinct prompt formats and pre-generates a hidden One in a Krillion gem.',
               },
               {
                 title: '48+ Topics & Custom Themes',
@@ -245,7 +243,7 @@ export const AboutPage: React.FC<AboutPageProps> = ({
           <span className="text-[#4de3ff] font-bold uppercase tracking-wider">
             Privacy-First Design:
           </span>{' '}
-          Krollion has no backend server, no analytics trackers, and no user accounts. All API keys,
+          Krillion has no backend server, no analytics trackers, and no user accounts. All API keys,
           settings, dive history, and unlocked buddies remain strictly in your browser&apos;s{' '}
           <span className="text-[#e8f1ff]">localStorage</span>.
         </div>

@@ -1,16 +1,14 @@
 <div align="center">
-  <img src="public/favicon.svg" alt="Krollion Icon" width="88" height="88" />
-  <h1>KROLLION</h1>
-  <p><strong>The unlimited deep-sea obscurity trivia game.</strong></p>
+  <img src="public/favicon.svg" alt="Krillion Icon" width="88" height="88" />
+  <h1>KRILLION</h1>
+  <p><strong>The deep-sea rarity trivia game.</strong></p>
   <p>
-    Built by a student as a <strong>100% free, ad-free, and unlimited</strong> game inspired by
-    <a href="https://krillion.io">Krillion</a> — powered by <strong>Puter.js</strong> (no API key needed),
-    <strong>11 Cloud AI providers</strong>, or <strong>Localhost LLMs</strong>.
+    <strong>Created by Shhrey.</strong> Obvious answers float. Rare answers sink you deeper.
   </p>
 
   <p>
-    <a href="https://krollion.vercel.app">
-      <img src="https://img.shields.io/badge/Play_Live-krollion.vercel.app-4de3ff?style=for-the-badge&labelColor=050a14" alt="Play Live" />
+    <a href="https://krillion.vercel.app">
+      <img src="https://img.shields.io/badge/Play_Live-krillion.vercel.app-4de3ff?style=for-the-badge&labelColor=050a14" alt="Play Live" />
     </a>
     <img src="https://img.shields.io/badge/React-19-61DAFB?style=for-the-badge&logo=react&logoColor=white&labelColor=050a14" alt="React 19" />
     <img src="https://img.shields.io/badge/TypeScript-5.7-3178C6?style=for-the-badge&logo=typescript&logoColor=white&labelColor=050a14" alt="TypeScript" />
@@ -42,14 +40,14 @@ Each dive gives you **7 broad, open-ended prompts** with **25 seconds** on the c
 | **Schooler** | `+30` | `-300m` | Solid — swims with the school |
 | **Rare** | `+60` | `-600m` | Genuinely uncommon pull |
 | **Deep Cut** | `+85` | `-850m` | Seriously deep cut |
-| **One in a Krollion** | `+100` | `-1,000m` | Trench-level obscurity |
+| **One in a Krillion** | `+100` | `-1,000m` | Trench-level obscurity |
 
 ---
 
 ## ✨ Features
 
 - **Unlimited Dives (`∞`)** — Zero daily cooldowns, zero ads, and zero paywalls.
-- **Broad Multi-Angle Prompts** — Every dive mixes 7 distinct prompt formats (trait-based, era-based, taxonomy, lateral/wordplay, sensory, situational, and fictional) and pre-generates a hidden **One in a Krollion** answer with trivia.
+- **Broad Multi-Angle Prompts** — Every dive mixes 7 distinct prompt formats (trait-based, era-based, taxonomy, lateral/wordplay, sensory, situational, and fictional) and pre-generates a hidden **One in a Krillion** answer with trivia.
 - **Retro Deep-Sea UI & Animations** — CRT scanlines, animated ocean descent with rising bubbles and tier-threshold flashes, 8-bit Web Audio synth, Colorblind palette, Low-Power mode, and 9 unlockable pixel Dive Buddies.
 - **Mobile-First Keyboard & Viewport** — Built with `100dvh`, `interactive-widget=resizes-content`, `visualViewport` tracking, quick-clear input, and `Enter` navigation.
 - **Privacy-First (`localStorage` Only)** — No backend database or tracking. All API keys, settings, dive history, and unlocked buddies stay strictly in your browser.
@@ -84,7 +82,7 @@ Start playing immediately with **Puter.js** (free, no API key required), or pick
 </details>
 
 > [!TIP]
-> **Per-Provider Key Vault & Automatic Fallback:** Each provider stores its own API key independently. If your active AI provider hits a rate limit or goes offline, Krollion automatically falls back to your next available configured AI so your dive never stalls.
+> **Per-Provider Key Vault & Automatic Fallback:** Each provider stores its own API key independently. If your active AI provider hits a rate limit or goes offline, Krillion automatically falls back to your next available configured AI so your dive never stalls.
 
 ---
 
@@ -102,7 +100,7 @@ Pick from **7 Trending Topics** in the quick drawer, open the **Topics Browser**
 ```bash
 # 1. Clone the repository
 git clone https://github.com/agnelfranciso/krollion.git
-cd krollion
+cd krillion
 
 # 2. Install dependencies
 npm install
@@ -118,5 +116,5 @@ npm run build
 
 ## ⚖️ Disclaimer & License
 
-- **Not Affiliated / Not Competing:** Krollion is an independent, non-commercial, open-source student project inspired by [Krillion](https://krillion.io). It is **not affiliated with, endorsed by, or built to compete with Krillion**—there are no ads, no subscriptions, and no monetization. Please support the original [krillion.io](https://krillion.io) for the official daily community dive.
+- **Not Affiliated / Not Competing:** Krillion was created by **Shhrey**. Inspired by the original Krillion concept.
 - **License:** Open-source under the [MIT License](LICENSE).

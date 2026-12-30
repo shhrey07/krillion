@@ -68,7 +68,7 @@ export const SummaryScreen: React.FC<SummaryScreenProps> = ({
       })
       .join(' ');
 
-    const text = `Krollion · Dive #${diveNumber} (${packName})\nScore: ${totalScore} · -${totalDepth.toLocaleString()}m\n${tierMarks}\nRank: ${bearing.title}`;
+    const text = `Krillion (Created by Shhrey) · Dive #${diveNumber} (${packName})\nScore: ${totalScore} · -${totalDepth.toLocaleString()}m\n${tierMarks}\nRank: ${bearing.title}`;
     navigator.clipboard?.writeText(text).then(() => {
       setCopied(true);
       setTimeout(() => setCopied(false), 2000);
@@ -83,8 +83,11 @@ export const SummaryScreen: React.FC<SummaryScreenProps> = ({
       <div className="max-w-2xl mx-auto space-y-6 pb-16">
         {/* Top Header */}
         <div className="flex items-center justify-between">
-          <div className="krollion-title-sm">KROLLION</div>
-          <div className="text-xs tracking-widest text-[#7d93b8] uppercase">
+          <div>
+            <div className="krillion-title-sm">KRILLION</div>
+            <div className="text-[10px] tracking-[0.16em] text-[#4de3ff]/70 uppercase">Created by Shhrey</div>
+          </div>
+          <div className="text-xs tracking-widest text-[#7d93b8] uppercase text-right">
             DIVE #{diveNumber} COMPLETE · {packName}
           </div>
         </div>

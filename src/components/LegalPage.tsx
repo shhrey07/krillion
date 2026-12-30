@@ -14,7 +14,7 @@ export const LegalPage: React.FC<LegalPageProps> = ({ onBackHome, onOpenAbout })
       <div className="max-w-3xl mx-auto space-y-6 pb-20">
         {/* Top Bar */}
         <div className="flex items-center justify-between">
-          <div className="krollion-title-sm">KROLLION</div>
+          <div className="krillion-title-sm">KRILLION</div>
           <button
             type="button"
             onClick={onBackHome}
@@ -67,7 +67,7 @@ export const LegalPage: React.FC<LegalPageProps> = ({ onBackHome, onOpenAbout })
               INDEPENDENT STUDENT PROJECT · NOT COMPETING WITH KRILLION
             </h2>
             <p>
-              <span className="text-[#4de3ff] font-bold">Krollion</span> is an independent,
+              <span className="text-[#4de3ff] font-bold">Krillion</span> is an independent,
               non-commercial, open-source student project created for learning, experimentation,
               and unlimited AI-powered trivia play.
             </p>
@@ -77,11 +77,11 @@ export const LegalPage: React.FC<LegalPageProps> = ({ onBackHome, onOpenAbout })
               </div>
               <ul className="list-disc pl-4 space-y-1.5 text-[#e8f1ff]/90">
                 <li>
-                  Krollion is <span className="font-bold">not affiliated with, endorsed by, or
+                  Krillion is <span className="font-bold">not affiliated with, endorsed by, or
                   sponsored by Krillion</span> (krillion.io) or its creators.
                 </li>
                 <li>
-                  Krollion is <span className="font-bold">not built to compete with Krillion</span>.
+                  Krillion is <span className="font-bold">not built to compete with Krillion</span>.
                   It runs zero ads, zero paid subscriptions, zero merch, and zero commercial
                   monetization—it is purely a free, client-side educational sandbox powered by
                   user-chosen AI agents or Puter.js.
@@ -116,14 +116,14 @@ export const LegalPage: React.FC<LegalPageProps> = ({ onBackHome, onOpenAbout })
               PRIVACY POLICY (100% CLIENT-SIDE)
             </h2>
             <p>
-              Krollion operates <span className="text-[#4de3ff] font-bold">entirely in your
+              Krillion operates <span className="text-[#4de3ff] font-bold">entirely in your
               browser</span> with no backend database, no user accounts, and no analytics or ad
               trackers.
             </p>
             <div className="space-y-2.5 text-[#7d93b8]">
               <div className="border border-white/10 bg-[#050a14]/70 p-3.5">
                 <div className="text-[#e8f1ff] font-bold mb-1">1. LocalStorage Only</div>
-                Your API keys (stored per provider in <code className="text-[#4de3ff]">krollion_ai_vault</code>),
+                Your API keys (stored per provider in <code className="text-[#4de3ff]">krillion_ai_vault</code>),
                 settings, dive logbook, and unlocked dive buddies never leave your device except
                 when sent directly to the AI endpoint you configured.
               </div>
@@ -150,21 +150,12 @@ export const LegalPage: React.FC<LegalPageProps> = ({ onBackHome, onOpenAbout })
               MIT OPEN-SOURCE LICENSE
             </h2>
             <p className="text-[#7d93b8]">
-              Krollion&apos;s source code is open-source under the MIT License on{' '}
-              <a
-                href="https://github.com/agnelfranciso/krollion"
-                target="_blank"
-                rel="noreferrer"
-                className="text-[#4de3ff] underline hover:text-white"
-              >
-                github.com/agnelfranciso/krollion
-              </a>
-              .
+              Krillion was created by <span className="text-[#ffd166] font-bold">Shhrey</span>.
             </p>
             <pre className="bg-[#050a14] border border-white/15 p-4 text-[11px] text-[#7d93b8] whitespace-pre-wrap leading-relaxed">
 {`MIT License
 
-Copyright (c) 2026 Agnel Francis
+Copyright (c) 2026 Shhrey
 
 Permission is hereby granted, free of charge, to any person obtaining a copy of this software and associated documentation files (the "Software"), to deal in the Software without restriction, including without limitation the rights to use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies of the Software, and to permit persons to whom the Software is furnished to do so, subject to the following conditions:
 
@@ -182,7 +173,7 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
             onClick={onOpenAbout}
             className="px-4 py-2.5 text-xs font-bold tracking-wider border border-[#4de3ff]/60 text-[#4de3ff] hover:bg-[#4de3ff]/15 cursor-pointer"
           >
-            ABOUT KROLLION →
+            ABOUT KRILLION →
           </button>
           <button
             type="button"
