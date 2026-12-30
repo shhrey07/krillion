@@ -21,7 +21,6 @@ import {
   AI_PROVIDERS,
   DESCENT_TIER_LINES,
   HOW_TO_PLAY_RULES,
-  PROMPTS_PER_DIVE,
   ROUND_DURATION_SECONDS,
   THEMED_PACKS,
   TIERS,
@@ -74,6 +73,8 @@ const DEFAULT_LOGBOOK: LogbookStats = {
   history: [],
   recentPrompts: [],
 };
+
+const MAX_STRIKES = 3; // consecutive unanswered rounds that end a dive
 
 function loadJson<T>(key: string, fallback: T): T {
   try {
@@ -158,9 +159,13 @@ export function App() {
   const [rejectJolt, setRejectJolt] = useState(0);
   const [scoreSlam, setScoreSlam] = useState(0);
   const [viewportH, setViewportH] = useState<number | null>(null);
+  const [missStreak, setMissStreak] = useState(0);
 
   const inputRef = useRef<HTMLInputElement>(null);
   const evaluatingRef = useRef(false);
+  const fetchingRef = useRef(false);
+
+  const strikesLeft = Math.max(0, MAX_STRIKES - missStreak);
 
   useEffect(() => {
     const vv = window.visualViewport;
@@ -221,6 +226,7 @@ export function App() {
     setScore(0);
     setDepth(0);
     setCurrentRoundResult(null);
+    setMissStreak(0);
 
     try {
       const generated = await generateDivePrompts(
@@ -238,9 +244,10 @@ export function App() {
     }
   }, [aiConfig, selectedPack, customTopic, logbook.recentPrompts]);
 
-  // Pre-round 3-2-1 countdown
+  // Pre-round 3-2-1 countdown (waits for the next question to be ready)
   useEffect(() => {
     if (phase !== 'countdown') return;
+    if (!prompts[roundIndex]) return; // next question still generating
     soundEngine.countdown(countdownVal);
     const t = setTimeout(() => {
       if (countdownVal > 1) {
@@ -254,13 +261,14 @@ export function App() {
       }
     }, 600);
     return () => clearTimeout(t);
-  }, [phase, countdownVal]);
+  }, [phase, countdownVal, roundIndex, prompts]);
 
   // 25s round timer
   useEffect(() => {
     if (phase !== 'playing') return;
+    const pItem = prompts[roundIndex];
+    if (!pItem) return;
     if (timeLeft <= 0) {
-      const pItem = prompts[roundIndex];
       const missResult: RoundResult = {
         roundIndex,
         prompt: pItem.prompt,
@@ -277,6 +285,7 @@ export function App() {
         timedOut: true,
       };
       soundEngine.tierReveal('miss');
+      setMissStreak((s) => s + 1);
       setCurrentRoundResult(missResult);
       setRounds((prev) => [...prev, missResult]);
       setPhase('round_result');
@@ -394,6 +403,7 @@ export function App() {
 
       setCurrentRoundResult(result);
       setRounds((prev) => [...prev, result]);
+      setMissStreak(0); // a scored answer resets the miss streak
       setPhase('descending');
     } catch (err) {
       soundEngine.invalid();
@@ -419,41 +429,73 @@ export function App() {
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [phase, roundIndex, rounds]);
+  }, [phase, roundIndex, rounds, missStreak]);
 
-  const handleNextRound = () => {
-    if (roundIndex + 1 < PROMPTS_PER_DIVE) {
-      setRoundIndex((i) => i + 1);
-      setCurrentRoundResult(null);
-      setCountdownVal(3);
-      setPhase('countdown');
-    } else {
-      soundEngine.surface();
-      const finalScore = rounds.reduce((acc, r) => acc + r.points, 0);
-      const nextDiveNum = logbook.diveCount + 1;
-      const updatedLogbook: LogbookStats = {
-        diveCount: nextDiveNum,
-        bestScore: Math.max(logbook.bestScore, finalScore),
-        totalScore: logbook.totalScore + finalScore,
-        streak: logbook.streak + 1,
-        history: [
-          {
-            diveNumber: nextDiveNum,
-            packName: customTopic.trim() ? `Custom: ${customTopic.trim()}` : selectedPack.name,
-            score: finalScore,
-            depthMeters: finalScore * 10,
-            timestamp: Date.now(),
-            rounds,
-          },
-          ...logbook.history.slice(0, 19),
-        ],
-        recentPrompts: [...logbook.recentPrompts, ...prompts.map((p) => p.prompt)].slice(-40),
-      };
-      setLogbook(updatedLogbook);
-      localStorage.setItem(LS_LOGBOOK, JSON.stringify(updatedLogbook));
-      setPhase('summary');
-    }
+  // End the dive: bank the score into the logbook and surface to the summary.
+  const endDive = () => {
+    soundEngine.surface();
+    const finalScore = rounds.reduce((acc, r) => acc + r.points, 0);
+    const nextDiveNum = logbook.diveCount + 1;
+    const updatedLogbook: LogbookStats = {
+      diveCount: nextDiveNum,
+      bestScore: Math.max(logbook.bestScore, finalScore),
+      totalScore: logbook.totalScore + finalScore,
+      streak: logbook.streak + 1,
+      history: [
+        {
+          diveNumber: nextDiveNum,
+          packName: customTopic.trim() ? `Custom: ${customTopic.trim()}` : selectedPack.name,
+          score: finalScore,
+          depthMeters: finalScore * 10,
+          timestamp: Date.now(),
+          rounds: rounds.slice(0, 60),
+        },
+        ...logbook.history.slice(0, 19),
+      ],
+      recentPrompts: [...logbook.recentPrompts, ...prompts.map((p) => p.prompt)].slice(-40),
+    };
+    setLogbook(updatedLogbook);
+    localStorage.setItem(LS_LOGBOOK, JSON.stringify(updatedLogbook));
+    setPhase('summary');
   };
+
+  // Endless mode: keep going until 3 consecutive misses (or the player ends it).
+  const handleNextRound = () => {
+    if (missStreak >= MAX_STRIKES) {
+      endDive();
+      return;
+    }
+    setRoundIndex((i) => i + 1);
+    setCurrentRoundResult(null);
+    setCountdownVal(3);
+    setPhase('countdown');
+  };
+
+  // Prefetch the next batch of questions before the current one runs out.
+  useEffect(() => {
+    if (phase === 'landing' || phase === 'loading_dive' || phase === 'summary' || phase === 'about' || phase === 'legal') {
+      return;
+    }
+    if (prompts.length === 0) return;
+    if (roundIndex < prompts.length - 3) return;
+    if (fetchingRef.current) return;
+
+    fetchingRef.current = true;
+    (async () => {
+      try {
+        const more = await generateDivePrompts(aiConfig, selectedPack.promptInstruction, customTopic, [
+          ...logbook.recentPrompts,
+          ...prompts.map((p) => p.prompt),
+        ]);
+        setPrompts((prev) => [...prev, ...more]);
+      } catch {
+        // generateDivePrompts already falls back to the local brain; ignore transient errors.
+      } finally {
+        fetchingRef.current = false;
+      }
+    })();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [phase, roundIndex, prompts, aiConfig, selectedPack, customTopic, logbook.recentPrompts]);
 
   const getTierColor = (tier: TierId) =>
     settings.colorblindMode ? TIERS[tier].colorblindColor : TIERS[tier].color;
@@ -493,6 +535,16 @@ export function App() {
         >
           <PixelSoundIcon muted={!settings.soundEnabled} size={16} />
         </button>
+        {(phase === 'playing' || phase === 'evaluating' || phase === 'countdown') && (
+          <button
+            type="button"
+            onClick={endDive}
+            title="End this dive and see your log"
+            className="w-8 h-8 sm:w-9 sm:h-9 flex items-center justify-center bg-[#0b1528]/85 border border-[#ff5d8f]/60 text-[#ff5d8f] text-[8px] leading-none font-bold tracking-tight hover:border-[#ff5d8f] cursor-pointer"
+          >
+            END
+          </button>
+        )}
         {(phase === 'landing' || phase === 'summary') && (
           <>
             <button
@@ -524,18 +576,24 @@ export function App() {
           </div>
 
           <div className="flex flex-col items-center">
-            <div className="ds-dots">
-              {Array.from({ length: PROMPTS_PER_DIVE }, (_, idx) => {
-                const done = idx < rounds.length;
-                const current = idx === roundIndex && !done;
-                return <i key={idx} className={done ? 'done' : current ? 'cur' : ''} />;
-              })}
+            <div className="flex items-center gap-1">
+              {Array.from({ length: MAX_STRIKES }, (_, idx) => (
+                <span
+                  key={idx}
+                  aria-hidden="true"
+                  className={`w-2 h-2 rounded-full border ${
+                    idx < strikesLeft
+                      ? 'bg-[#4de3ff] border-[#4de3ff] shadow-[0_0_6px_#4de3ff]'
+                      : 'bg-transparent border-white/30'
+                  }`}
+                />
+              ))}
             </div>
             <div
               className="text-[9px] sm:text-[10px] font-bold tracking-widest text-[#e8f1ff] mt-1"
               style={{ textShadow: '0 1px 4px rgba(5, 10, 20, 0.95)' }}
             >
-              {roundIndex + 1} / {PROMPTS_PER_DIVE}
+              Q{roundIndex + 1} · ∞
             </div>
           </div>
 
@@ -582,7 +640,7 @@ export function App() {
                 Created by Shhrey
               </div>
               <div className="text-[11px] sm:text-xs text-[#102e47] mt-1.5 sm:mt-2 font-medium px-2">
-                7 prompts · 25 seconds each · rarer answers sink deeper
+                endless questions · 25 seconds each · 3 misses in a row ends your dive
               </div>
             </div>
 
@@ -829,10 +887,10 @@ export function App() {
                 PREPARING THE TRENCH
               </div>
               <div className="font-[var(--font-pixel)] text-3xl text-[#e8f1ff]">
-                GENERATING 7 BROAD PROMPTS...
+                LOADING QUESTIONS...
               </div>
               <div className="text-xs text-[#7d93b8]">
-                AI is crafting open-ended prompts &amp; hidden One in a Krillion answers
+                Crafting endless open-ended prompts &amp; hidden One in a Krillion answers
                 {customTopic.trim() ? ` for "${customTopic.trim()}"` : ` (${selectedPack.name})`}.
               </div>
               {aiConfig.provider === 'puter' && (
@@ -848,12 +906,20 @@ export function App() {
         {/* PRE-ROUND COUNTDOWN */}
         {phase === 'countdown' && (
           <div className="w-full h-full flex flex-col items-center justify-center p-6 text-center">
-            <div className="text-xs tracking-[0.25em] text-[#7d93b8] uppercase mb-2">
-              DESCENDING · THE CLOCK STARTS IN
-            </div>
-            <div className="font-[var(--font-pixel)] text-8xl text-[#4de3ff] drop-shadow-[0_0_24px_rgba(77,227,255,0.5)]">
-              {countdownVal}
-            </div>
+            {prompts[roundIndex] ? (
+              <>
+                <div className="text-xs tracking-[0.25em] text-[#7d93b8] uppercase mb-2">
+                  DESCENDING · THE CLOCK STARTS IN
+                </div>
+                <div className="font-[var(--font-pixel)] text-8xl text-[#4de3ff] drop-shadow-[0_0_24px_rgba(77,227,255,0.5)]">
+                  {countdownVal}
+                </div>
+              </>
+            ) : (
+              <div className="font-[var(--font-pixel)] text-3xl text-[#4de3ff]">
+                PREPARING NEXT QUESTION...
+              </div>
+            )}
           </div>
         )}
 
@@ -874,7 +940,7 @@ export function App() {
               }`}
             >
               <div className="text-[10px] sm:text-[11px] tracking-[0.28em] text-[#ff5d8f] uppercase mb-0.5 sm:mb-2">
-                PROMPT {roundIndex + 1} OF {PROMPTS_PER_DIVE}
+                PROMPT {roundIndex + 1}
               </div>
               <div
                 className={`font-[var(--font-pixel)] leading-tight sm:leading-snug text-[#e8f1ff] ${
@@ -1043,12 +1109,20 @@ export function App() {
                 </div>
               )}
 
+              {currentRoundResult.timedOut && missStreak > 0 && (
+                <div className="text-xs tracking-[0.18em] font-bold text-[#ff5d8f]">
+                  {missStreak >= MAX_STRIKES
+                    ? '3 MISSES IN A ROW — YOUR DIVE IS OVER'
+                    : `${MAX_STRIKES - missStreak} MISS${MAX_STRIKES - missStreak === 1 ? '' : 'ES'} LEFT`}
+                </div>
+              )}
+
               <button
                 type="button"
                 onClick={handleNextRound}
                 className="ds-next-btn mt-4"
               >
-                {roundIndex + 1 < PROMPTS_PER_DIVE ? 'DESCEND ▼' : 'SURFACE ▲'}
+                {missStreak >= MAX_STRIKES ? 'SURFACE ▲' : 'DESCEND ▼'}
               </button>
             </div>
           </div>

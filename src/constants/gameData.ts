@@ -142,12 +142,12 @@ export function getBearingRank(score: number): { title: string; subtitle: string
 }
 
 export const HOW_TO_PLAY_RULES: string[] = [
-  '7 prompts per dive. play as many dives as you want.',
+  'endless dives — questions keep coming until your dive ends.',
   '25 seconds to name one thing.',
   'rare answers score big. obvious ones float.',
-  'the pick that feels clever? the school thought of it too.',
-  'every point sinks you 10 metres. 700 is the trench.',
-  'powered by any AI key or localhost AI — every dive is fresh.',
+  'miss 3 in a row and the dive ends — or hit END whenever you like.',
+  'every point sinks you 10 metres. go as deep as you can.',
+  'runs offline out of the box. add an AI key for extra variety.',
 ];
 
 export const DIVE_BUDDIES: BuddyDefinition[] = [

@@ -50,7 +50,8 @@ export const AboutPage: React.FC<AboutPageProps> = ({
             <span className="text-[#4de3ff] font-bold">Krillion</span> is a deep-sea rarity trivia game{' '}
             <span className="text-[#ffd166] font-bold">created by Shhrey</span>. Obvious answers float
             near the surface. Rare, real answers sink you deeper into the trench.
-            Each dive gives you 7 broad prompts, 25 seconds each — think beyond the first thing everyone says.
+            Each dive runs endlessly — broad prompts keep coming, 25 seconds each. Miss 3 in a row and
+            you surface, or end the dive whenever you like. Think beyond the first thing everyone says.
           </p>
         </div>
 
@@ -90,7 +91,7 @@ export const AboutPage: React.FC<AboutPageProps> = ({
                 THE 6 RARITY TIERS
               </h2>
             </div>
-            <span className="text-[11px] text-[#7d93b8]">7 prompts · 25s each · max 700 pts</span>
+            <span className="text-[11px] text-[#7d93b8]">endless · 25s each · 3-miss limit</span>
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
@@ -216,7 +217,7 @@ export const AboutPage: React.FC<AboutPageProps> = ({
             {[
               {
                 title: 'Broad Multi-Angle Prompts',
-                desc: 'Every dive mixes 7 distinct prompt formats and pre-generates a hidden One in a Krillion gem.',
+                desc: 'Questions keep coming endlessly, each with a fresh hidden One in a Krillion gem.',
               },
               {
                 title: '48+ Topics & Custom Themes',

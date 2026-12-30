@@ -31,20 +31,25 @@ export const SummaryScreen: React.FC<SummaryScreenProps> = ({
   const totalDepth = totalScore * 10;
   const bearing = getBearingRank(totalScore);
 
-  // Estimate percentile on a normal-like curve centered around 310
+  // Axis grows with the score so endless dives still fit the graph.
+  const axisMax = Math.max(700, Math.ceil(totalScore / 200) * 200);
+
   const percentile = useMemo(() => {
-    const z = (totalScore - 310) / 110;
+    const mean = axisMax * 0.44;
+    const sd = axisMax * 0.17;
+    const z = (totalScore - mean) / sd;
     const approx = Math.round((1 / (1 + Math.exp(-1.7 * z))) * 100);
     return Math.max(1, Math.min(99, approx));
-  }, [totalScore]);
+  }, [totalScore, axisMax]);
 
-  // Bell curve SVG coordinates (0..700)
-  const youX = Math.max(10, Math.min(390, (totalScore / 700) * 400));
+  // Bell curve SVG coordinates
+  const youX = Math.max(6, Math.min(394, (totalScore / axisMax) * 400));
   const bellY = (x: number) => {
     const norm = (x - 185) / 62;
     return 95 - 78 * Math.exp(-0.5 * norm * norm);
   };
   const youY = bellY(youX);
+  const ticks = Array.from({ length: 8 }, (_, i) => Math.round((axisMax * i) / 7));
 
   const handleCopyResult = () => {
     const tierMarks = rounds
@@ -125,8 +130,8 @@ export const SummaryScreen: React.FC<SummaryScreenProps> = ({
               {/* Baseline */}
               <line x1="0" y1="95" x2="400" y2="95" stroke="rgba(255,255,255,0.2)" strokeWidth="1" />
               {/* Tick labels */}
-              {[0, 100, 200, 300, 400, 500, 600, 700].map((val) => {
-                const tx = (val / 700) * 400;
+              {ticks.map((val) => {
+                const tx = (val / axisMax) * 400;
                 return (
                   <text
                     key={val}
@@ -165,43 +170,35 @@ export const SummaryScreen: React.FC<SummaryScreenProps> = ({
         <div className="pixel-panel p-5">
           <div className="flex items-center justify-between mb-3">
             <span className="text-xs tracking-widest text-[#e8f1ff]">DIVE LOG</span>
-            <span className="text-[11px] tracking-widest text-[#7d93b8]">DEEPER = RARER</span>
+            <span className="text-[11px] tracking-widest text-[#7d93b8]">
+              {rounds.length} QUESTIONS · DEEPER = RARER
+            </span>
           </div>
 
-          <div className="relative h-44 border-l border-b border-white/20 ml-8 mr-2">
-            {[0, 25, 50, 75, 100].map((pct) => (
-              <div
-                key={pct}
-                className="absolute -left-9 text-[10px] text-[#7d93b8]"
-                style={{ top: `${pct}%`, transform: 'translateY(-50%)' }}
-              >
-                {pct === 0 ? '0m' : `-${pct}`}
-              </div>
-            ))}
-
-            <div className="grid grid-cols-7 h-full">
+          <div className="overflow-x-auto custom-scroll pb-1">
+            <div
+              className="flex items-end gap-1.5 h-28"
+              style={{ minWidth: `${Math.max(rounds.length, 7) * 30}px` }}
+            >
               {rounds.map((r, i) => {
-                const linePct = Math.max(8, Math.min(92, r.points));
                 const col = getTierColor(r.tier);
+                const barPct = Math.max(6, Math.min(100, r.points));
                 return (
-                  <div key={i} className="relative flex flex-col items-center">
-                    <div
-                      className="w-[1.5px] transition-all duration-500"
-                      style={{
-                        height: `${linePct}%`,
-                        background: col,
-                        opacity: 0.75,
-                      }}
-                    />
-                    <div
-                      className="-mt-2"
-                      title={`Prompt ${i + 1}: ${r.answer || 'Miss'} (+${r.points})`}
-                    >
-                      <TierPixelIcon tier={r.tier} size={22} />
-                    </div>
-                    <span className="absolute -bottom-5 text-[10px] text-[#7d93b8]">
-                      {i + 1}
+                  <div
+                    key={i}
+                    className="flex-1 min-w-[24px] flex flex-col items-center justify-end h-full"
+                    title={`Q${i + 1}: ${r.answer || 'No answer'} (+${r.points})`}
+                  >
+                    <span className="text-[9px] mb-0.5" style={{ color: col }}>
+                      {r.points}
                     </span>
+                    <div className="h-16 flex items-end">
+                      <div
+                        className="w-2 transition-all duration-500"
+                        style={{ height: `${barPct}%`, background: col, opacity: 0.85 }}
+                      />
+                    </div>
+                    <span className="text-[9px] text-[#7d93b8] mt-0.5">{i + 1}</span>
                   </div>
                 );
               })}
